@@ -1,0 +1,71 @@
+package com.example.demo;
+
+import java.time.Duration;
+
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import lombok.extern.slf4j.Slf4j;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/**
+ * SSE Controller
+ */
+@RestController
+@RequestMapping("/sse")
+@Slf4j
+public class SseController {
+
+    private final UserSseManager manager;
+    private final ReactiveStringRedisTemplate redisTemplate;
+    private final SseMessageFactory messageFactory;
+
+    public SseController(UserSseManager manager, ReactiveStringRedisTemplate redisTemplate,
+            SseMessageFactory messageFactory) {
+        this.manager = manager;
+        this.redisTemplate = redisTemplate;
+        this.messageFactory = messageFactory;
+    }
+
+    @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> connect(@RequestParam String userId,
+            @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
+
+        log.info("connect userId={}, lastEventId={}", userId, lastEventId);
+
+        Flux<ServerSentEvent<String>> stream = manager.connect(userId);
+
+        if (lastEventId != null) {
+            stream = stream.filter(event -> !event.id().equals(lastEventId));
+        }
+
+        Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofSeconds(15))
+                .map(t -> ServerSentEvent.<String>builder()
+                        .event("heartbeat")
+                        .data("")
+                        .build());
+
+        return Flux.merge(stream, heartbeat);
+    }
+
+    @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Mono<Void> notify(
+            @RequestBody RequestDto payload) {
+
+        log.info("notify userId={}, payload={}", payload.getUserId(), payload.getMessage());
+
+        String json = messageFactory.createJson(payload.getUserId(), payload.getMessage());
+        return redisTemplate.convertAndSend(
+                "sse:user:" + payload.getUserId(),
+                json).then();
+    }
+}

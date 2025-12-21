@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: sse-backend
+
+  main:
+    web-application-type: reactive   # WebFlux 強制
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2000ms
+      repositories:
+        enabled: false
+
+server:
+  port: 8080
+
+  shutdown: graceful
+
+  reactive:
+    session:
+      timeout: 0   # SSE切断防止（セッション使わない）
+
+  netty:
+    connection-timeout: 2s
+    idle-timeout: 0     # SSEはアイドル扱いにしない

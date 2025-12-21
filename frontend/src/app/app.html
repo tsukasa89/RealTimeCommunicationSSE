@@ -1,0 +1,11 @@
+@if (messages().length === 0) {
+  <div>empty</div>
+} @else {
+  <div>has data</div>
+}
+
+@for (m of messages(); track $index) {
+  <div>MSG: {{ m }}</div>
+}
+
+<router-outlet />

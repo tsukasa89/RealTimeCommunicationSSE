@@ -31,11 +31,13 @@ public class SseController {
     private final UserSseManager manager;
     private final ReactiveStringRedisTemplate redisTemplate;
     private final SseMessageFactory messageFactory;
-    
+
     @Value("${settings.sse.heartbeat-interval-ms:15000}")
     private long heartbeatInterval;
 
-    public SseController(UserSseManager manager, ReactiveStringRedisTemplate redisTemplate,
+    public SseController(
+            UserSseManager manager,
+            ReactiveStringRedisTemplate redisTemplate,
             SseMessageFactory messageFactory) {
         this.manager = manager;
         this.redisTemplate = redisTemplate;
@@ -43,40 +45,43 @@ public class SseController {
     }
 
     @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> connect(ServerHttpResponse response, @RequestParam String userId,
+    public Flux<ServerSentEvent<String>> connect(
+            ServerHttpResponse response,
+            @RequestParam String userId,
             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
 
+        // SSE 推奨ヘッダ
         response.getHeaders().add(HttpHeaders.CACHE_CONTROL, "no-cache");
-        response.getHeaders().add(HttpHeaders.CONNECTION, "keep-alive");
-        // Transfer-Encoding: chunked は WebFlux が付与するため明示しない
- 
-        // Nginx/Ingress バッファリングを無効化
-        response.getHeaders().add("X-Accel-Buffering", "no");
+        response.getHeaders().add("X-Accel-Buffering", "no"); // Ingress/Nginx 対策
+        // Connection ヘッダは設定しない（WebFlux/Proxy に任せる）
 
-        log.info("connect userId={}, lastEventId={}", userId, lastEventId);
+        log.info("SSE connect userId={}, lastEventId={}", userId, lastEventId);
 
+        // ユーザ別 SSE ストリーム
         Flux<ServerSentEvent<String>> stream = manager.connect(userId);
 
-        if (lastEventId != null) {
-            stream = stream.filter(event -> !event.id().equals(lastEventId));
-        }
-
+        // heartbeat（接続維持 + フロント監視用）
         Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))
                 .map(t -> ServerSentEvent.<String>builder()
                         .event("heartbeat")
-                        .data("")
+                        .comment("keep-alive")
                         .build());
 
-        return Flux.merge(stream, heartbeat);
+        return Flux.merge(stream, heartbeat)
+                .doOnSubscribe(s -> log.info("SSE subscribed userId={}", userId))
+                .doFinally(signal -> log.info("SSE disconnected userId={}, signal={}", userId, signal));
     }
 
     @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<Void> notify(
-            @RequestBody RequestDto payload) {
+    public Mono<Void> notify(@RequestBody RequestDto payload) {
 
-        log.info("notify userId={}, payload={}", payload.getUserId(), payload.getMessage());
+        log.info("notify userId={}, payload={}",
+                payload.getUserId(), payload.getMessage());
 
-        String json = messageFactory.createJson(payload.getUserId(), payload.getMessage());
+        String json = messageFactory.createJson(
+                payload.getUserId(),
+                payload.getMessage());
+
         return redisTemplate.convertAndSend(
                 "sse:user:" + payload.getUserId(),
                 json).then();

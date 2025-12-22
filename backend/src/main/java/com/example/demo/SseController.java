@@ -3,6 +3,7 @@ package com.example.demo;
 import java.time.Duration;
 
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -41,6 +42,10 @@ public class SseController {
     public Flux<ServerSentEvent<String>> connect(ServerHttpResponse response, @RequestParam String userId,
             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
 
+        response.getHeaders().add(HttpHeaders.CACHE_CONTROL, "no-cache");
+        response.getHeaders().add(HttpHeaders.CONNECTION, "keep-alive");
+        // Transfer-Encoding: chunked は WebFlux が付与するため明示しない
+ 
         // Nginx/Ingress バッファリングを無効化
         response.getHeaders().add("X-Accel-Buffering", "no");
 

@@ -25,3 +25,7 @@ server:
   netty:
     connection-timeout: 2s
     idle-timeout: 0     # SSEはアイドル扱いにしない
+
+settings:
+  sse:
+    heartbeat-interval-ms: 15000

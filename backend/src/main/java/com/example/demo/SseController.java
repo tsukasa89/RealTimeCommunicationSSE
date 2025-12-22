@@ -2,6 +2,7 @@ package com.example.demo;
 
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -30,6 +31,9 @@ public class SseController {
     private final UserSseManager manager;
     private final ReactiveStringRedisTemplate redisTemplate;
     private final SseMessageFactory messageFactory;
+    
+    @Value("${settings.sse.heartbeat-interval-ms:15000}")
+    private long heartbeatInterval;
 
     public SseController(UserSseManager manager, ReactiveStringRedisTemplate redisTemplate,
             SseMessageFactory messageFactory) {
@@ -57,7 +61,7 @@ public class SseController {
             stream = stream.filter(event -> !event.id().equals(lastEventId));
         }
 
-        Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofSeconds(15))
+        Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))
                 .map(t -> ServerSentEvent.<String>builder()
                         .event("heartbeat")
                         .data("")

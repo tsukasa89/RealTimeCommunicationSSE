@@ -1,10 +1,6 @@
-import { Injectable, NgZone } from '@angular/core';
-import {
-  HttpClient,
-  HttpEvent,
-  HttpEventType
-} from '@angular/common/http';
+import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { environment } from '../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class SseService {
@@ -17,53 +13,41 @@ export class SseService {
    * 初回接続失敗や切断時も自動再接続
    */
   connect(userId: string): Observable<MessageEvent> {
-    return new Observable(observer => {
-
+    return new Observable((observer) => {
       const create = () => {
-        this.eventSource = new EventSource(`/sse/connect?userId=${userId}`);
+        this.eventSource?.close();
+        if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
+
+        this.eventSource = new EventSource(`${environment.sseUrl}sse/connect?userId=${userId}`);
+
         this.lastEventTime = Date.now();
 
-        // 通常メッセージ
-        this.eventSource.onmessage = evt => {
-          try {
-            const json = JSON.parse(evt.data);
-
-            // heartbeat 更新
-            if (json.type === 'heartbeat') {
-              this.lastEventTime = Date.now();
-              return;
-            }
-
-            this.lastEventTime = Date.now();
-            observer.next(evt);
-          } catch (err) {
-            console.error('SSE parse error', err);
-          }
+        this.eventSource.onmessage = (evt) => {
+          this.lastEventTime = Date.now();
+          observer.next(evt);
         };
 
-        // エラー発生時
+        this.eventSource.addEventListener('heartbeat', () => {
+          this.lastEventTime = Date.now();
+        });
+
         this.eventSource.onerror = () => {
-          console.warn('SSE connection error, retry in 3s');
           this.eventSource?.close();
-          setTimeout(create, 3000); // 3秒後に再接続
+          setTimeout(create, environment.reconnectInterval * 1000);
         };
 
-        // Heartbeat タイムアウト監視
         this.heartbeatInterval = setInterval(() => {
-          if (Date.now() - this.lastEventTime > 45000) { // 45秒間イベントなし
-            console.warn('No SSE events for 45s, reconnecting');
+          if (Date.now() - this.lastEventTime > environment.heartbeatTimeout * 1000) {
             this.eventSource?.close();
             create();
           }
         }, 5000);
       };
 
-      // 初回接続
       create();
 
       return () => {
         this.eventSource?.close();
-        this.eventSource = undefined;
         if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
       };
     });

@@ -1,12 +1,2 @@
 {
-  "/sse/**": {
-    "target": "http://localhost:8080",
-    "secure": false,
-    "changeOrigin": true,
-    "ws": true,
-    "proxyTimeout": 3600000,
-    "timeout": 3600000,
-    "followRedirects": true,
-    "logLevel": "debug"
-  }
 }

@@ -5,6 +5,7 @@ import java.time.Duration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,8 +38,11 @@ public class SseController {
     }
 
     @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> connect(@RequestParam String userId,
+    public Flux<ServerSentEvent<String>> connect(ServerHttpResponse response, @RequestParam String userId,
             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
+
+        // Nginx/Ingress バッファリングを無効化
+        response.getHeaders().add("X-Accel-Buffering", "no");
 
         log.info("connect userId={}, lastEventId={}", userId, lastEventId);
 

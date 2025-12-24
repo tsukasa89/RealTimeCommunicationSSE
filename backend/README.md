@@ -1,22 +1,17 @@
-# Getting Started
+# RealTimeCommunicationSSE
 
-### Reference Documentation
-For further reference, please consider the following sections:
+# LoadTest
+## k6 インストール
+- Windows（管理者権限）
+    ```
+    PS> choco install k6
+    ```
+- Linux
+    ```
+    $ sudo apt install k6
+    ```
 
-* [Official Gradle documentation](https://docs.gradle.org)
-* [Spring Boot Gradle Plugin Reference Guide](https://docs.spring.io/spring-boot/4.0.1/gradle-plugin)
-* [Create an OCI image](https://docs.spring.io/spring-boot/4.0.1/gradle-plugin/packaging-oci-image.html)
-* [Spring Reactive Web](https://docs.spring.io/spring-boot/4.0.1/reference/web/reactive.html)
-* [Spring Data Reactive Redis](https://docs.spring.io/spring-boot/4.0.1/reference/data/nosql.html#data.nosql.redis)
-
-### Guides
-The following guides illustrate how to use some features concretely:
-
-* [Building a Reactive RESTful Web Service](https://spring.io/guides/gs/reactive-rest-service/)
-* [Messaging with Redis](https://spring.io/guides/gs/messaging-redis/)
-
-### Additional Links
-These additional references should also help you:
-
-* [Gradle Build Scans – insights for your project's build](https://scans.gradle.com#gradle)
-
+## 実行
+  ```
+  ./gradlew loadTest
+  ```

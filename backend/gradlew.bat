@@ -16,6 +16,8 @@
 @rem SPDX-License-Identifier: Apache-2.0
 @rem
 
+chcp 65001 >nul
+
 @if "%DEBUG%"=="" @echo off
 @rem ##########################################################################
 @rem

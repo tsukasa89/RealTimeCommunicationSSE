@@ -26,6 +26,16 @@ server:
     connection-timeout: 2s
     idle-timeout: 0     # SSEはアイドル扱いにしない
 
+management:
+  endpoints:
+    web:
+      base-path: /management
+      exposure: 
+        include: '*'
+  endpoint:
+    env:
+      show-values: always # 環境変数を常に表示
+
 settings:
   sse:
     heartbeat-interval-ms: 15000

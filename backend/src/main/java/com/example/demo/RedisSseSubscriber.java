@@ -20,7 +20,7 @@ public class RedisSseSubscriber {
 
     public RedisSseSubscriber(
             ReactiveRedisMessageListenerContainer container,
-            UserSseManager manager) {
+            SseSessionManager manager) {
         container.receive(new PatternTopic("sse:*"))
                 .subscribe(msg -> {
                     try {

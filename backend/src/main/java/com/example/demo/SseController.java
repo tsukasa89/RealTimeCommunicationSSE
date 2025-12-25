@@ -28,7 +28,7 @@ import reactor.core.publisher.Mono;
 @Slf4j
 public class SseController {
 
-    private final UserSseManager manager;
+    private final SseSessionManager manager;
     private final ReactiveStringRedisTemplate redisTemplate;
     private final SseMessageFactory messageFactory;
 
@@ -36,7 +36,7 @@ public class SseController {
     private long heartbeatInterval;
 
     public SseController(
-            UserSseManager manager,
+            SseSessionManager manager,
             ReactiveStringRedisTemplate redisTemplate,
             SseMessageFactory messageFactory) {
         this.manager = manager;

@@ -1,4 +1,4 @@
-package com.example.demo;
+package com.example.demo.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,7 +9,7 @@ import org.springframework.data.redis.listener.ReactiveRedisMessageListenerConta
 public class RedisConfig {
 
     @Bean
-    public ReactiveRedisMessageListenerContainer reactiveRedisMessageListenerContainer(
+    ReactiveRedisMessageListenerContainer reactiveRedisMessageListenerContainer(
             ReactiveRedisConnectionFactory connectionFactory) {
         return new ReactiveRedisMessageListenerContainer(connectionFactory);
     }

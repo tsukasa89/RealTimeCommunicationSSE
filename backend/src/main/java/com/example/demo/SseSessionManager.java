@@ -17,7 +17,7 @@ import reactor.core.publisher.Sinks;
  */
 @Component
 @Slf4j
-public class UserSseManager {
+public class SseSessionManager {
 
     private final ConcurrentHashMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
 

@@ -9,8 +9,9 @@ version = '0.0.1-SNAPSHOT'
 description = 'Demo project for Spring Boot'
 
 java {
-	sourceCompatibility = project.property('javaVersion')
-	targetCompatibility = project.property('javaVersion')
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(project.property('javaVersion'))
+	}
 }
 
 repositories {

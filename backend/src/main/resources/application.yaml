@@ -38,6 +38,7 @@ management:
 
 settings:
   sse:
+    namespace: 'default'
     heartbeat-interval-ms: 15000
     cors.allowed-origins:
       - 'http://localhost:4200'

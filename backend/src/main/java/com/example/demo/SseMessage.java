@@ -1,6 +1,7 @@
 package com.example.demo;
 
-public record SseMessage(
+record SseMessage(
+
         String eventId,
         String userId,
         String type,

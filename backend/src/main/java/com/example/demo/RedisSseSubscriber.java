@@ -14,24 +14,26 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Component
 @Slf4j
-public class RedisSseSubscriber {
+class RedisSseSubscriber {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper mapper = new ObjectMapper();
 
-    public RedisSseSubscriber(
-            ReactiveRedisMessageListenerContainer container,
-            SseSessionManager manager) {
+    RedisSseSubscriber(
+            final ReactiveRedisMessageListenerContainer container,
+            final SseSessionManager manager) {
+
         container.receive(new PatternTopic("sse:*"))
                 .subscribe(msg -> {
                     try {
+
                         // Redis Pub/Sub message
-                        String json = msg.getMessage();
+                        final String json = msg.getMessage();
 
                         log.debug("Redis message={}", json);
 
-                        SseMessage data = mapper.readValue(json, SseMessage.class);
+                        final SseMessage data = mapper.readValue(json, SseMessage.class);
 
-                        ServerSentEvent<String> event = ServerSentEvent.<String>builder()
+                        final ServerSentEvent<String> event = ServerSentEvent.<String>builder()
                                 .id(data.eventId())
                                 .event(data.type())
                                 .data(json)
@@ -39,7 +41,8 @@ public class RedisSseSubscriber {
 
                         manager.send(data.userId(), event);
 
-                    } catch (Exception e) {
+                    } catch (final Exception e) {
+
                         log.error("Failed to handle redis message", e);
                     }
                 });

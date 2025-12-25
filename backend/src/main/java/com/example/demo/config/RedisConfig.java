@@ -6,11 +6,12 @@ import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.listener.ReactiveRedisMessageListenerContainer;
 
 @Configuration
-public class RedisConfig {
+class RedisConfig {
 
     @Bean
     ReactiveRedisMessageListenerContainer reactiveRedisMessageListenerContainer(
             ReactiveRedisConnectionFactory connectionFactory) {
+
         return new ReactiveRedisMessageListenerContainer(connectionFactory);
     }
 }

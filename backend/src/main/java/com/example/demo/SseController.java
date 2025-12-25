@@ -26,29 +26,33 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/sse")
 @Slf4j
-public class SseController {
+class SseController {
 
     private final SseSessionManager manager;
     private final ReactiveStringRedisTemplate redisTemplate;
     private final SseMessageFactory messageFactory;
 
+    @Value("${settings.sse.namespace:'default'}")
+    private String namespace;
+
     @Value("${settings.sse.heartbeat-interval-ms:15000}")
     private long heartbeatInterval;
 
-    public SseController(
+    SseController(
             SseSessionManager manager,
             ReactiveStringRedisTemplate redisTemplate,
             SseMessageFactory messageFactory) {
+
         this.manager = manager;
         this.redisTemplate = redisTemplate;
         this.messageFactory = messageFactory;
     }
 
     @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> connect(
-            ServerHttpResponse response,
-            @RequestParam String userId,
-            @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
+    Flux<ServerSentEvent<String>> connect(
+            final ServerHttpResponse response,
+            @RequestParam final String userId,
+            @RequestHeader(value = "Last-Event-ID", required = false) final String lastEventId) {
 
         // SSE 推奨ヘッダ
         response.getHeaders().add(HttpHeaders.CACHE_CONTROL, "no-cache");
@@ -58,10 +62,10 @@ public class SseController {
         log.info("SSE connect userId={}, lastEventId={}", userId, lastEventId);
 
         // ユーザ別 SSE ストリーム
-        Flux<ServerSentEvent<String>> stream = manager.connect(userId);
+        final Flux<ServerSentEvent<String>> stream = manager.connect(userId);
 
         // heartbeat（接続維持 + フロント監視用）
-        Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))
+        final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))
                 .map(t -> ServerSentEvent.<String>builder()
                         .event("heartbeat")
                         .comment("keep-alive")
@@ -73,17 +77,15 @@ public class SseController {
     }
 
     @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<Void> notify(@RequestBody RequestDto payload) {
+    Mono<Void> notify(@RequestBody final RequestDto payload) {
 
-        log.info("notify userId={}, payload={}",
+        log.info("notify request={}", payload);
+
+        final String channel = messageFactory.buildRedisChannel(namespace, payload.getUserId());
+
+        final String messageJson = messageFactory.buildMessageJson(
                 payload.getUserId(), payload.getMessage());
 
-        String json = messageFactory.createJson(
-                payload.getUserId(),
-                payload.getMessage());
-
-        return redisTemplate.convertAndSend(
-                "sse:user:" + payload.getUserId(),
-                json).then();
+        return redisTemplate.convertAndSend(channel, messageJson).then();
     }
 }

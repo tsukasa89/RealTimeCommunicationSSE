@@ -5,7 +5,7 @@ import lombok.ToString;
 
 @Data
 @ToString
-public class RequestDto {
+class RequestDto {
 
     private String userId;
     private String message;

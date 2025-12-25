@@ -9,7 +9,7 @@ import org.springframework.web.reactive.config.CorsRegistry;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 
 @Configuration
-public class CorsConfig implements WebFluxConfigurer {
+class SseCorsConfig implements WebFluxConfigurer {
 
     @Value("${settings.sse.cors.allowed-origins:}")
     private List<String> corsAllowedOrigins;

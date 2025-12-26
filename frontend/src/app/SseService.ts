@@ -28,6 +28,7 @@ export class SseService {
         };
 
         this.eventSource.addEventListener('heartbeat', () => {
+          console.log('Received heartbeat');
           this.lastEventTime = Date.now();
         });
 
@@ -38,10 +39,11 @@ export class SseService {
 
         this.heartbeatInterval = setInterval(() => {
           if (Date.now() - this.lastEventTime > environment.heartbeatTimeout * 1000) {
+            console.warn('Heartbeat timeout, reconnecting SSE...');
             this.eventSource?.close();
             create();
           }
-        }, 5000);
+        }, environment.heartbeatTimeout * 1000 / 2);
       };
 
       create();

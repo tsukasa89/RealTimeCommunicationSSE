@@ -23,45 +23,39 @@ public class SseSessionManager {
 
     private final ConcurrentHashMap<String, AtomicInteger> refCount = new ConcurrentHashMap<>();
 
-    public Flux<ServerSentEvent<String>> connect(final String userId) {
+    public Flux<ServerSentEvent<String>> connect(final String namespace, final String userId) {
 
         final Sinks.Many<ServerSentEvent<String>> sink = sinks.computeIfAbsent(userId,
                 id -> Sinks.many().multicast().directBestEffort());
 
         // 接続カウントを増やす
-        refCount.computeIfAbsent(userId, id -> new AtomicInteger()).incrementAndGet();
+        final String sessionKey = buildSessionKey(namespace, userId);
+        refCount.computeIfAbsent(sessionKey, id -> new AtomicInteger()).incrementAndGet();
 
+        
         return sink.asFlux()
-                // 明示的な client disconnect
-                .doOnCancel(() -> {
-
-                    log.info("SSE cancelled userId={}", userId);
-
-                    decrementAndCleanup(userId);
-                })
-                // 異常終了・完了時の保険
                 .doFinally(signal -> {
 
                     if (signal != SignalType.CANCEL) {
 
-                        log.info("SSE finally signal={} userId={}", signal, userId);
+                        log.info("SSE finally signal={} sessionKey={}", signal, sessionKey);
 
-                        decrementAndCleanup(userId);
+                        cleanup(sessionKey);
                     }
                 });
     }
 
-    private void decrementAndCleanup(final String userId) {
+    private void cleanup(final String sessionKey) {
 
-        refCount.computeIfPresent(userId, (k, counter) -> {
+        refCount.computeIfPresent(sessionKey, (k, counter) -> {
 
             int remaining = counter.decrementAndGet();
 
             if (remaining <= 0) {
 
-                log.info("cleanup userId={}", userId);
+                log.info("cleanup sessionKey={}", sessionKey);
 
-                sinks.remove(userId);
+                sinks.remove(sessionKey);
 
                 return null;
             }
@@ -70,13 +64,20 @@ public class SseSessionManager {
         });
     }
 
-    public void send(final String userId, final ServerSentEvent<String> event) {
+    static private String buildSessionKey(final String namespace, final String userId) {
 
-        final Sinks.Many<ServerSentEvent<String>> sink = sinks.get(userId);
+        return namespace + ":" + userId;
+    }
+
+    public void send(final String namespace, final String userId, final ServerSentEvent<String> event) {
+
+        final String sessionKey = buildSessionKey(namespace, userId);
+
+        final Sinks.Many<ServerSentEvent<String>> sink = sinks.get(sessionKey);
 
         if (sink != null) {
 
-            log.info("send() userId={} event={}", userId, event);
+            log.info("send() sessionKey={} event={}", sessionKey, event);
 
             sink.tryEmitNext(event);
         }
@@ -84,13 +85,13 @@ public class SseSessionManager {
 
     // --- テスト・監視用 ---
 
-    public boolean isRegistered(final String userId) {
-        return sinks.containsKey(userId);
+    public boolean isRegistered(final String namespace, final String userId) {
+        return sinks.containsKey(buildSessionKey(namespace, userId));
     }
 
-    public int connectionCount(final String userId) {
+    public int connectionCount(final String namespace, final String userId) {
 
-        AtomicInteger cnt = refCount.get(userId);
+        AtomicInteger cnt = refCount.get(buildSessionKey(namespace, userId));
 
         return cnt != null ? cnt.get() : 0;
     }

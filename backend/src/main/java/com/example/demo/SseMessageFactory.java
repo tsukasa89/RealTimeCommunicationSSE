@@ -18,10 +18,11 @@ class SseMessageFactory {
      * @param payload ペイロード
      * @return SSE メッセージ JSON
      */
-    String buildMessageJson(String userId, Object payload) {
+    String buildMessageJson(final String namespace, final String userId, final Object payload) {
 
         final SseMessage msg = new SseMessage(
-                UUID.randomUUID().toString(),
+                UUID.randomUUID().toString(), // eventId 確定
+                namespace,
                 userId,
                 "message",
                 payload);
@@ -38,7 +39,7 @@ class SseMessageFactory {
     /**
      * Redis チャンネル名の構築
      * <p>
-     * sse:{namespace}:user:{userId}
+     * sse:{namespace}:{userId}
      * </p>
      * 
      * @param namespace ネームスペース
@@ -47,12 +48,6 @@ class SseMessageFactory {
      */
     String buildRedisChannel(final String namespace, final String userId) {
 
-        final StringBuilder sb = new StringBuilder(32);
-        sb.append("sse:");
-        sb.append(namespace);
-        sb.append(":user:");
-        sb.append(userId);
-
-        return sb.toString();
+        return "sse:" + namespace + ":" + userId;
     }
 }

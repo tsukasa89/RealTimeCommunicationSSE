@@ -62,7 +62,7 @@ class SseController {
         log.info("SSE connect userId={}, lastEventId={}", userId, lastEventId);
 
         // ユーザ別 SSE ストリーム
-        final Flux<ServerSentEvent<String>> stream = manager.connect(userId);
+        final Flux<ServerSentEvent<String>> stream = manager.connect(namespace, userId);
 
         // heartbeat（接続維持 + フロント監視用）
         final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))
@@ -84,7 +84,7 @@ class SseController {
         final String channel = messageFactory.buildRedisChannel(namespace, payload.getUserId());
 
         final String messageJson = messageFactory.buildMessageJson(
-                payload.getUserId(), payload.getMessage());
+                namespace, payload.getUserId(), payload.getMessage());
 
         return redisTemplate.convertAndSend(channel, messageJson).then();
     }

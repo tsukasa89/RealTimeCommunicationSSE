@@ -22,6 +22,7 @@ class RedisSseSubscriber {
             final ReactiveRedisMessageListenerContainer container,
             final SseSessionManager manager) {
 
+        // namespace / userId を含む全チャンネルを購読
         container.receive(new PatternTopic("sse:*"))
                 .subscribe(msg -> {
                     try {
@@ -31,15 +32,15 @@ class RedisSseSubscriber {
 
                         log.debug("Redis message={}", json);
 
-                        final SseMessage data = mapper.readValue(json, SseMessage.class);
+                        final SseMessage sse = mapper.readValue(json, SseMessage.class);
 
                         final ServerSentEvent<String> event = ServerSentEvent.<String>builder()
-                                .id(data.eventId())
-                                .event(data.type())
+                                .id(sse.eventId())
+                                .event(sse.type())
                                 .data(json)
                                 .build();
 
-                        manager.send(data.userId(), event);
+                        manager.send(sse.namespace(), sse.userId(), event);
 
                     } catch (final Exception e) {
 

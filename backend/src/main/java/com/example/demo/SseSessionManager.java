@@ -3,6 +3,7 @@ package com.example.demo;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
@@ -19,21 +20,33 @@ import reactor.core.publisher.Sinks;
 @Slf4j
 public class SseSessionManager {
 
+    @Value("${settings.sse.max-connections:10}")
+    private int maxConnections;
+
     private final ConcurrentHashMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
 
-    private final ConcurrentHashMap<String, AtomicInteger> refCount = new ConcurrentHashMap<>();
+    /** グローバル接続数を管理 */
+    private final AtomicInteger totalConnections = new AtomicInteger(0);
+
+    /** namespace + userId 単位の接続数を管理 */
+    private final ConcurrentHashMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
 
     public Flux<ServerSentEvent<String>> connect(final String namespace, final String userId) {
 
         final Sinks.Many<ServerSentEvent<String>> sink = sinks.computeIfAbsent(userId,
                 id -> Sinks.many().multicast().directBestEffort());
 
-        // 接続カウントを増やす
         final String sessionKey = buildSessionKey(namespace, userId);
-        refCount.computeIfAbsent(sessionKey, id -> new AtomicInteger()).incrementAndGet();
 
-        
         return sink.asFlux()
+                .doOnSubscribe(s -> {
+
+                    // グローバル接続カウントを増やす
+                    this.totalConnections.incrementAndGet();
+
+                    // namespace + userId 単位の接続カウントを増やす
+                    clientCount.computeIfAbsent(sessionKey, id -> new AtomicInteger()).incrementAndGet();
+                })
                 .doFinally(signal -> {
 
                     if (signal != SignalType.CANCEL) {
@@ -47,7 +60,8 @@ public class SseSessionManager {
 
     private void cleanup(final String sessionKey) {
 
-        refCount.computeIfPresent(sessionKey, (k, counter) -> {
+        // namespace + userId 単位の接続カウントを減らす
+        clientCount.computeIfPresent(sessionKey, (k, counter) -> {
 
             int remaining = counter.decrementAndGet();
 
@@ -62,6 +76,9 @@ public class SseSessionManager {
 
             return counter;
         });
+
+        // グローバル接続カウントを減らす
+        totalConnections.decrementAndGet();
     }
 
     static private String buildSessionKey(final String namespace, final String userId) {
@@ -83,15 +100,20 @@ public class SseSessionManager {
         }
     }
 
+    public boolean canAcceptGlobal() {
+
+        return totalConnections.get() < this.maxConnections;
+    }
     // --- テスト・監視用 ---
 
     public boolean isRegistered(final String namespace, final String userId) {
+
         return sinks.containsKey(buildSessionKey(namespace, userId));
     }
 
     public int connectionCount(final String namespace, final String userId) {
 
-        AtomicInteger cnt = refCount.get(buildSessionKey(namespace, userId));
+        AtomicInteger cnt = clientCount.get(buildSessionKey(namespace, userId));
 
         return cnt != null ? cnt.get() : 0;
     }

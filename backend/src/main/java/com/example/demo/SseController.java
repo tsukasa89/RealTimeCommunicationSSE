@@ -5,6 +5,7 @@ import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -28,7 +29,7 @@ import reactor.core.publisher.Mono;
 @Slf4j
 class SseController {
 
-    private final SseSessionManager manager;
+    private final SseSessionManager sessionManager;
     private final ReactiveStringRedisTemplate redisTemplate;
     private final SseMessageFactory messageFactory;
 
@@ -39,11 +40,11 @@ class SseController {
     private long heartbeatInterval;
 
     SseController(
-            SseSessionManager manager,
+            SseSessionManager sessionManager,
             ReactiveStringRedisTemplate redisTemplate,
             SseMessageFactory messageFactory) {
 
-        this.manager = manager;
+        this.sessionManager = sessionManager;
         this.redisTemplate = redisTemplate;
         this.messageFactory = messageFactory;
     }
@@ -54,6 +55,15 @@ class SseController {
             @RequestParam final String userId,
             @RequestHeader(value = "Last-Event-ID", required = false) final String lastEventId) {
 
+        // 接続数チェック
+        if (!sessionManager.canAcceptGlobal()) {
+
+            response.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+
+            return Flux.error(
+                    new IllegalStateException("SSE server is full"));
+        }
+
         // SSE 推奨ヘッダ
         response.getHeaders().add(HttpHeaders.CACHE_CONTROL, "no-cache");
         response.getHeaders().add("X-Accel-Buffering", "no"); // Ingress/Nginx 対策
@@ -62,7 +72,7 @@ class SseController {
         log.info("SSE connect userId={}, lastEventId={}", userId, lastEventId);
 
         // ユーザ別 SSE ストリーム
-        final Flux<ServerSentEvent<String>> stream = manager.connect(namespace, userId);
+        final Flux<ServerSentEvent<String>> stream = sessionManager.connect(namespace, userId);
 
         // heartbeat（接続維持 + フロント監視用）
         final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))

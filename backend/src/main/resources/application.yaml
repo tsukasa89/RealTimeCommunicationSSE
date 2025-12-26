@@ -39,6 +39,7 @@ management:
 settings:
   sse:
     namespace: 'default'
+    max-connections: 1000   # 最大接続数
     heartbeat-interval-ms: 15000
     cors.allowed-origins:
       - 'http://localhost:4200'

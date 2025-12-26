@@ -1,27 +1,58 @@
 package com.example.demo;
 
+import java.net.InetAddress;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * SSE メッセージファクトリ
+ */
 @Component
 class SseMessageFactory {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    /** Jackson ObjectMapper */
+    private final ObjectMapper mapper;
+    /** Redis チャンネルプレフィックス */
+    private final String channelPrefix;
+    /** ホスト名 */
+    private final String hostName;
+
+    /** コンストラクタ */
+    SseMessageFactory(
+            final ObjectMapper mapper,
+            @Value("${settings.sse.redis-channel-prefix:sse}") final String channelPrefix) {
+
+        this.mapper = mapper;
+        this.channelPrefix = channelPrefix;
+
+        String hostName = "unknown-host";
+        ;
+        try {
+
+            hostName = InetAddress.getLocalHost().getHostName();
+        } catch (final Exception e) {
+
+            // no-op
+        }
+        this.hostName = hostName;
+    }
 
     /**
      * SSE メッセージ JSON の構築
-     * @param userId ユーザーID
+     * 
+     * @param userId  ユーザーID
      * @param payload ペイロード
      * @return SSE メッセージ JSON
      */
     String buildMessageJson(final String namespace, final String userId, final Object payload) {
 
         final SseMessage msg = new SseMessage(
-                UUID.randomUUID().toString(), // eventId 確定
+                hostName + "-" + UUID.randomUUID().toString(), // eventId 確定
                 namespace,
                 userId,
                 "message",
@@ -30,7 +61,7 @@ class SseMessageFactory {
         try {
 
             return mapper.writeValueAsString(msg);
-        } catch (JacksonException e) {
+        } catch (final JacksonException e) {
 
             throw new RuntimeException(e);
         }
@@ -39,15 +70,15 @@ class SseMessageFactory {
     /**
      * Redis チャンネル名の構築
      * <p>
-     * sse:{namespace}:{userId}
+     * {channelPrefix}:{namespace}:user:{userId}
      * </p>
      * 
      * @param namespace ネームスペース
-     * @param userId ユーザーID
+     * @param userId    ユーザーID
      * @return Redis チャンネル名
      */
     String buildRedisChannel(final String namespace, final String userId) {
 
-        return "sse:" + namespace + ":" + userId;
+        return this.channelPrefix + ":" + namespace + ":user:" + userId;
     }
 }

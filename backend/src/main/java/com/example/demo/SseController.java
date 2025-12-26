@@ -29,26 +29,40 @@ import reactor.core.publisher.Mono;
 @Slf4j
 class SseController {
 
+    /** SSE セッション管理 */
     private final SseSessionManager sessionManager;
+    /** Redis テンプレート */
     private final ReactiveStringRedisTemplate redisTemplate;
+    /** SSE メッセージファクトリ */
     private final SseMessageFactory messageFactory;
+    /** 名前空間名 */
+    private final String namespace;
+    /** ハートビート間隔(ms) */
+    private final long heartbeatInterval;
 
-    @Value("${settings.sse.namespace:'default'}")
-    private String namespace;
-
-    @Value("${settings.sse.heartbeat-interval-ms:15000}")
-    private long heartbeatInterval;
-
+    /** コンストラクタ */
     SseController(
-            SseSessionManager sessionManager,
-            ReactiveStringRedisTemplate redisTemplate,
-            SseMessageFactory messageFactory) {
+            final SseSessionManager sessionManager,
+            final ReactiveStringRedisTemplate redisTemplate,
+            final SseMessageFactory messageFactory,
+            @Value("${settings.sse.namespace:'default'}") final String namespace,
+            @Value("${settings.sse.heartbeat-interval-ms:15000}") final long heartbeatInterval) {
 
         this.sessionManager = sessionManager;
         this.redisTemplate = redisTemplate;
         this.messageFactory = messageFactory;
+        this.namespace = namespace;
+        this.heartbeatInterval = heartbeatInterval;
     }
 
+    /**
+     * SSE 接続エンドポイント
+     * 
+     * @param response    HTTP レスポンス
+     * @param userId      ユーザーID
+     * @param lastEventId クライアントの最終受信イベントID
+     * @return SSE Flux
+     */
     @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     Flux<ServerSentEvent<String>> connect(
             final ServerHttpResponse response,
@@ -56,7 +70,7 @@ class SseController {
             @RequestHeader(value = "Last-Event-ID", required = false) final String lastEventId) {
 
         // 接続数チェック
-        if (!sessionManager.canAcceptGlobal()) {
+        if (!sessionManager.canAcceptConnect()) {
 
             response.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
 
@@ -79,6 +93,7 @@ class SseController {
                 .map(t -> ServerSentEvent.<String>builder()
                         .event("heartbeat")
                         .comment("keep-alive")
+                        .data("{}")
                         .build());
 
         return Flux.merge(stream, heartbeat)
@@ -86,6 +101,12 @@ class SseController {
                 .doFinally(signal -> log.info("SSE disconnected userId={}, signal={}", userId, signal));
     }
 
+    /**
+     * 通知エンドポイント
+     * 
+     * @param payload 通知ペイロード
+     * @return Mono<Void>
+     */
     @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
     Mono<Void> notify(@RequestBody final RequestDto payload) {
 

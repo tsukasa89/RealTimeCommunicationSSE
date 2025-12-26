@@ -18,25 +18,48 @@ import reactor.core.publisher.Sinks;
  */
 @Component
 @Slf4j
-public class SseSessionManager {
+class SseSessionManager {
 
-    @Value("${settings.sse.max-connections:10}")
-    private int maxConnections;
-
+    /** 最大接続数 */
+    private final int maxConnections;
+    /** セッションごとの Sinks 管理 */
     private final ConcurrentHashMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
-
     /** グローバル接続数を管理 */
     private final AtomicInteger totalConnections = new AtomicInteger(0);
-
-    /** namespace + userId 単位の接続数を管理 */
+    /** {namespace}:{userId} 単位の接続数を管理 */
     private final ConcurrentHashMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
 
-    public Flux<ServerSentEvent<String>> connect(final String namespace, final String userId) {
+    /** コンストラクタ */
+    SseSessionManager(@Value("${settings.sse.max-connections:10}") final int maxConnections) {
 
-        final Sinks.Many<ServerSentEvent<String>> sink = sinks.computeIfAbsent(userId,
-                id -> Sinks.many().multicast().directBestEffort());
+        this.maxConnections = maxConnections;
+    }
 
-        final String sessionKey = buildSessionKey(namespace, userId);
+    /**
+     * 新規接続の登録
+     * 
+     * @param namespace 名前空間名
+     * @param userId    ユーザーID
+     * @return SSE Flux
+     */
+    Flux<ServerSentEvent<String>> connect(final String namespace, final String userId) {
+
+        return this.registerConnection(namespace, userId);
+    }
+
+    /**
+     * 接続登録の内部処理
+     * 
+     * @param namespace 名前空間名
+     * @param userId    ユーザーID
+     * @return SSE Flux
+     */
+    private Flux<ServerSentEvent<String>> registerConnection(String namespace, String userId) {
+
+        final String sessionKey = this.buildSessionKey(namespace, userId);
+
+        final Sinks.Many<ServerSentEvent<String>> sink = sinks.computeIfAbsent(sessionKey,
+                k -> Sinks.many().multicast().directBestEffort());
 
         return sink.asFlux()
                 .doOnSubscribe(s -> {
@@ -45,23 +68,26 @@ public class SseSessionManager {
                     this.totalConnections.incrementAndGet();
 
                     // namespace + userId 単位の接続カウントを増やす
-                    clientCount.computeIfAbsent(sessionKey, id -> new AtomicInteger()).incrementAndGet();
+                    this.clientCount.computeIfAbsent(sessionKey, id -> new AtomicInteger()).incrementAndGet();
                 })
                 .doFinally(signal -> {
 
                     if (signal != SignalType.CANCEL) {
 
-                        log.info("SSE finally signal={} sessionKey={}", signal, sessionKey);
-
-                        cleanup(sessionKey);
+                        this.unregisterConnection(sessionKey);
                     }
                 });
     }
 
-    private void cleanup(final String sessionKey) {
+    /**
+     * 接続解除の内部処理
+     * 
+     * @param sessionKey セッションキー
+     */
+    private void unregisterConnection(final String sessionKey) {
 
-        // namespace + userId 単位の接続カウントを減らす
-        clientCount.computeIfPresent(sessionKey, (k, counter) -> {
+        // {namespace}:{userId} 単位の接続カウントを減らす
+        this.clientCount.computeIfPresent(sessionKey, (k, counter) -> {
 
             int remaining = counter.decrementAndGet();
 
@@ -81,16 +107,30 @@ public class SseSessionManager {
         totalConnections.decrementAndGet();
     }
 
-    static private String buildSessionKey(final String namespace, final String userId) {
+    /**
+     * セッションキーの構築
+     * 
+     * @param namespace 名前空間名
+     * @param userId    ユーザーID
+     * @return セッションキー
+     */
+    private String buildSessionKey(final String namespace, final String userId) {
 
         return namespace + ":" + userId;
     }
 
-    public void send(final String namespace, final String userId, final ServerSentEvent<String> event) {
+    /**
+     * SSE メッセージ送信
+     * 
+     * @param namespace 名前空間名
+     * @param userId    ユーザーID
+     * @param event     Server-Sent Event
+     */
+    void send(final String namespace, final String userId, final ServerSentEvent<String> event) {
 
-        final String sessionKey = buildSessionKey(namespace, userId);
+        final String sessionKey = this.buildSessionKey(namespace, userId);
 
-        final Sinks.Many<ServerSentEvent<String>> sink = sinks.get(sessionKey);
+        final Sinks.Many<ServerSentEvent<String>> sink = this.sinks.get(sessionKey);
 
         if (sink != null) {
 
@@ -100,21 +140,51 @@ public class SseSessionManager {
         }
     }
 
-    public boolean canAcceptGlobal() {
+    /**
+     * 新規接続を受け入れ可能か
+     * 
+     * @return 受け入れ可能なら true
+     */
+    boolean canAcceptConnect() {
 
-        return totalConnections.get() < this.maxConnections;
+        return this.totalConnections.get() < this.maxConnections;
     }
+
     // --- テスト・監視用 ---
 
-    public boolean isRegistered(final String namespace, final String userId) {
+    /**
+     * 指定セッションが登録済みか
+     * 
+     * @param namespace 名前空間名
+     * @param userId    ユーザーID
+     * @return 登録済みなら true
+     */
+    boolean isRegistered(final String namespace, final String userId) {
 
-        return sinks.containsKey(buildSessionKey(namespace, userId));
+        return this.sinks.containsKey(this.buildSessionKey(namespace, userId));
     }
 
-    public int connectionCount(final String namespace, final String userId) {
+    /**
+     * 指定セッションのクライアント接続数を取得
+     * 
+     * @param namespace 名前空間名
+     * @param userId    ユーザーID
+     * @return クライアント接続数
+     */
+    int clientConnectionCount(final String namespace, final String userId) {
 
-        AtomicInteger cnt = clientCount.get(buildSessionKey(namespace, userId));
+        AtomicInteger cnt = this.clientCount.get(this.buildSessionKey(namespace, userId));
 
         return cnt != null ? cnt.get() : 0;
+    }
+
+    /**
+     * 全セッションの合計接続数を取得
+     * 
+     * @return 合計接続数
+     */
+    int totalConnectionCount() {
+
+        return this.totalConnections.get();
     }
 }

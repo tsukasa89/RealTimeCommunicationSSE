@@ -2,6 +2,7 @@ package com.example.demo;
 
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.ReactiveRedisMessageListenerContainer;
 import org.springframework.http.codec.ServerSentEvent;
@@ -16,31 +17,34 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 class RedisSseSubscriber {
 
-    private static final ObjectMapper mapper = new ObjectMapper();
-
+    /** コンストラクタ */
     RedisSseSubscriber(
             final ReactiveRedisMessageListenerContainer container,
-            final SseSessionManager manager) {
+            final SseSessionManager sessionManager,
+            final ObjectMapper mapper,
+            @Value("${settings.sse.redis-channel-prefix:sse}") final String channelPrefix,
+            @Value("${settings.sse.namespace:'default'}") final String namespace) {
 
-        // namespace / userId を含む全チャンネルを購読
-        container.receive(new PatternTopic("sse:*"))
+        // {channelPrefix}:{namespace}: を含む全チャンネルを購読
+        final String channelPattern = channelPrefix + ":" + namespace + ":*";
+        container.receive(new PatternTopic(channelPattern))
+                .doOnNext(msg -> log.info("Redis message received. channel={} body={}",
+                        msg.getChannel(), msg.getMessage()))
                 .subscribe(msg -> {
                     try {
 
                         // Redis Pub/Sub message
-                        final String json = msg.getMessage();
+                        final String message = msg.getMessage();
 
-                        log.debug("Redis message={}", json);
-
-                        final SseMessage sse = mapper.readValue(json, SseMessage.class);
+                        final SseMessage sse = mapper.readValue(message, SseMessage.class);
 
                         final ServerSentEvent<String> event = ServerSentEvent.<String>builder()
                                 .id(sse.eventId())
                                 .event(sse.type())
-                                .data(json)
+                                .data(message)
                                 .build();
 
-                        manager.send(sse.namespace(), sse.userId(), event);
+                        sessionManager.send(sse.namespace(), sse.userId(), event);
 
                     } catch (final Exception e) {
 

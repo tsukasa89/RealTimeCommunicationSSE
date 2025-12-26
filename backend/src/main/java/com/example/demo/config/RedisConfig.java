@@ -5,12 +5,21 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.listener.ReactiveRedisMessageListenerContainer;
 
+/**
+ * Redis 設定
+ */
 @Configuration
 class RedisConfig {
 
+    /**
+     * ReactiveRedisMessageListenerContainer Bean 定義
+     * 
+     * @param connectionFactory ReactiveRedisConnectionFactory
+     * @return ReactiveRedisMessageListenerContainer
+     */
     @Bean
     ReactiveRedisMessageListenerContainer reactiveRedisMessageListenerContainer(
-            ReactiveRedisConnectionFactory connectionFactory) {
+            final ReactiveRedisConnectionFactory connectionFactory) {
 
         return new ReactiveRedisMessageListenerContainer(connectionFactory);
     }

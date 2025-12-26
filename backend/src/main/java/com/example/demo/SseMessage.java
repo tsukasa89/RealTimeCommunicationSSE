@@ -1,10 +1,16 @@
 package com.example.demo;
 
+/** SSE メッセージ */
 record SseMessage(
 
-        String eventId,
-        String namespace,
-        String userId,
-        String type,
-        Object payload) {
+		/** イベントID */
+		String eventId,
+		/** 名前空間名 */
+		String namespace,
+		/** ユーザーID */
+		String userId,
+		/** イベントタイプ */
+		String type,
+		/** ペイロード */
+		Object payload) {
 }

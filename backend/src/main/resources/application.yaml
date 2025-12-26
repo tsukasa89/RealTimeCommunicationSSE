@@ -38,6 +38,7 @@ management:
 
 settings:
   sse:
+    redis-channel-prefix: 'sse'
     namespace: 'default'
     max-connections: 1000   # 最大接続数
     heartbeat-interval-ms: 15000

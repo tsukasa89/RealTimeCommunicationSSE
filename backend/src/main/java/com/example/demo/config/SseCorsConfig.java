@@ -8,16 +8,30 @@ import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.config.CorsRegistry;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 
+/**
+ * SSE CORS 設定
+ */
 @Configuration
 class SseCorsConfig implements WebFluxConfigurer {
 
-    @Value("${settings.sse.cors.allowed-origins:}")
-    private List<String> corsAllowedOrigins;
+    /** CORS 許可オリジンリスト */
+    private final List<String> corsAllowedOrigins;
 
+    /** コンストラクタ */
+    SseCorsConfig(@Value("${settings.sse.cors.allowed-origins:}") final List<String> corsAllowedOrigins) {
+
+        this.corsAllowedOrigins = corsAllowedOrigins;
+    }
+
+    /**
+     * CORS 設定の追加
+     * 
+     * @param registry CorsRegistry
+     */
     @Override
     public void addCorsMappings(final CorsRegistry registry) {
 
-        var registration = registry.addMapping("/sse/**")
+        final var registration = registry.addMapping("/sse/**")
                 .allowedMethods(HttpMethod.GET.name());
 
         if (!corsAllowedOrigins.isEmpty()) {

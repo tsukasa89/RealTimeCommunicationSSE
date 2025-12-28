@@ -54,7 +54,13 @@ dependencies {
 }
 
 tasks.named('test') {
+	onlyIf { !gradle.startParameter.taskNames.contains('build') }
+
 	useJUnitPlatform()
+}
+
+bootJar {
+	archiveFileName = "app.jar"
 }
 
 tasks.register('localTestConnect', Exec) {

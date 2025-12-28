@@ -91,7 +91,7 @@ class SseController {
         }
 
         // ユーザ別 SSE ストリーム
-        final Flux<ServerSentEvent<String>> stream = sessionManager.connect(namespace, userId);
+        final Flux<ServerSentEvent<String>> stream = sessionManager.connect(userId);
 
         // heartbeat（接続維持 + フロント監視用）
         final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))

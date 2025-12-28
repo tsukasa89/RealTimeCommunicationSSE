@@ -39,27 +39,23 @@ public class SseSessionManager {
     /**
      * 新規接続の登録
      * 
-     * @param namespace 名前空間名
      * @param userId    ユーザーID
      * @return SSE Flux
      */
-    Flux<ServerSentEvent<String>> connect(final String namespace, final String userId) {
+    Flux<ServerSentEvent<String>> connect(final String userId) {
 
-        return this.registerConnection(namespace, userId);
+        return this.registerConnection(userId);
     }
 
     /**
      * 接続登録の内部処理
      * 
-     * @param namespace 名前空間名
      * @param userId    ユーザーID
      * @return SSE Flux
      */
-    private Flux<ServerSentEvent<String>> registerConnection(String namespace, String userId) {
+    private Flux<ServerSentEvent<String>> registerConnection(String userId) {
 
-        final String sessionKey = this.buildSessionKey(namespace, userId);
-
-        final Sinks.Many<ServerSentEvent<String>> sink = sinks.computeIfAbsent(sessionKey,
+        final Sinks.Many<ServerSentEvent<String>> sink = sinks.computeIfAbsent(userId,
                 k -> Sinks.many().multicast().directBestEffort());
 
         return sink.asFlux()
@@ -68,12 +64,12 @@ public class SseSessionManager {
                     // グローバル接続カウントを増やす
                     this.totalConnections.incrementAndGet();
 
-                    // namespace + userId 単位の接続カウントを増やす
-                    this.clientCount.computeIfAbsent(sessionKey, id -> new AtomicInteger()).incrementAndGet();
+                    // userId 単位の接続カウントを増やす
+                    this.clientCount.computeIfAbsent(userId, id -> new AtomicInteger()).incrementAndGet();
                 })
                 .doFinally(signal -> {
 
-                    this.unregisterConnection(sessionKey);
+                    this.unregisterConnection(userId);
                 });
     }
 
@@ -109,35 +105,20 @@ public class SseSessionManager {
     }
 
     /**
-     * セッションキーの構築
-     * 
-     * @param namespace 名前空間名
-     * @param userId    ユーザーID
-     * @return セッションキー
-     */
-    private String buildSessionKey(final String namespace, final String userId) {
-
-        return namespace + ":" + userId;
-    }
-
-    /**
      * SSE メッセージ送信
      * 
-     * @param namespace 名前空間名
      * @param userId    ユーザーID
      * @param event     Server-Sent Event
      */
-    void send(final String namespace, final String userId, final ServerSentEvent<String> event) {
+    void send(final String userId, final ServerSentEvent<String> event) {
 
-        final String sessionKey = this.buildSessionKey(namespace, userId);
-
-        final Sinks.Many<ServerSentEvent<String>> sink = this.sinks.get(sessionKey);
+        final Sinks.Many<ServerSentEvent<String>> sink = this.sinks.get(userId);
 
         if (sink != null) {
 
             if (isDebugLog) {
             
-                log.debug("send() sessionKey={} event={}", sessionKey, event);
+                log.debug("send() userId={} event={}", userId, event);
             }
 
             sink.tryEmitNext(event);
@@ -159,25 +140,23 @@ public class SseSessionManager {
     /**
      * 指定セッションが登録済みか
      * 
-     * @param namespace 名前空間名
      * @param userId    ユーザーID
      * @return 登録済みなら true
      */
-    boolean isRegistered(final String namespace, final String userId) {
+    boolean isRegistered(final String userId) {
 
-        return this.sinks.containsKey(this.buildSessionKey(namespace, userId));
+        return this.sinks.containsKey(userId);
     }
 
     /**
      * 指定セッションのクライアント接続数を取得
      * 
-     * @param namespace 名前空間名
      * @param userId    ユーザーID
      * @return クライアント接続数
      */
-    public int clientConnectionCount(final String namespace, final String userId) {
+    public int clientConnectionCount(final String userId) {
 
-        AtomicInteger cnt = this.clientCount.get(this.buildSessionKey(namespace, userId));
+        AtomicInteger cnt = this.clientCount.get(userId);
 
         return cnt != null ? cnt.get() : 0;
     }

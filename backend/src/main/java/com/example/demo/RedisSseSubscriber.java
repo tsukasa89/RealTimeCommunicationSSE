@@ -54,7 +54,7 @@ class RedisSseSubscriber {
                                 .data(message)
                                 .build();
 
-                        sessionManager.send(sse.namespace(), sse.userId(), event);
+                        sessionManager.send(sse.userId(), event);
 
                     } catch (final Exception e) {
 

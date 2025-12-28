@@ -7,14 +7,14 @@ spring:
 
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
       timeout: 2000ms
       repositories:
         enabled: false
 
 server:
-  port: 8080
+  port: ${APP_PORT:8080}
 
   shutdown: graceful
 
@@ -23,7 +23,7 @@ server:
       timeout: 0   # SSE切断防止（セッション使わない）
 
   netty:
-    connection-timeout: 2s
+    connection-timeout: 30s
     idle-timeout: 0     # SSEはアイドル扱いにしない
 
 management:
@@ -39,7 +39,7 @@ management:
 settings:
   sse:
     redis-channel-prefix: 'sse'
-    namespace: 'default'
+    namespace: ${APP_NAMESPACE:default}
     max-connections: 1000   # 最大接続数
     heartbeat-interval-ms: 15000
     cors.allowed-origins:

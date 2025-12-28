@@ -50,3 +50,6 @@ settings:
       sse-session-monitor:
         enabled: true
         cron: '0 * * * * ?' # 毎分0秒に実行
+      resource-monitor:
+        enabled: true
+        cron: '0 * * * * ?' # 毎分0秒に実行

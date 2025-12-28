@@ -1,7 +1,11 @@
 // SSE + Redis 統合シナリオ
 
 import http from "k6/http";
-import { sleep } from "k6";
+import { sleep, check } from "k6";
+import { Rate, Trend } from "k6/metrics";
+
+export const publishErrorRate = new Rate("publish_error_rate");
+export const publishLatency = new Trend("publish_latency");
 
 export let options = {
   scenarios: {
@@ -23,6 +27,10 @@ export let options = {
       startTime: "30s",
     },
   },
+  thresholds: {
+    publish_error_rate: ["rate<0.01"], // エラー率 1% 未満
+    publish_latency: ["p(95)<500"], // 95% が 500ms 未満
+  },
 };
 
 export function sse() {
@@ -40,10 +48,23 @@ export function publish() {
     message: "hello from k6",
   };
 
-  http.post("http://localhost:8080/sse/notify", JSON.stringify(payload), {
-    headers: { "Content-Type": "application/json" },
-    timeout: "5s",
+  const res = http.post(
+    "http://localhost:8080/sse/notify",
+    JSON.stringify(payload),
+    {
+      headers: { "Content-Type": "application/json" },
+      timeout: "5s",
+    }
+  );
+
+  // 成功判定
+  const ok = check(res, {
+    "publish status is 2xx": (r) => r.status >= 200 && r.status < 300,
   });
+
+  // メトリクス記録
+  publishErrorRate.add(!ok);
+  publishLatency.add(res.timings.duration);
 
   sleep(0.05);
 }

@@ -17,7 +17,7 @@ import reactor.core.publisher.Sinks;
  */
 @Component
 @Slf4j
-class SseSessionManager {
+public class SseSessionManager {
 
     /** 最大接続数 */
     private final int maxConnections;
@@ -167,7 +167,7 @@ class SseSessionManager {
      * @param userId    ユーザーID
      * @return クライアント接続数
      */
-    int clientConnectionCount(final String namespace, final String userId) {
+    public int clientConnectionCount(final String namespace, final String userId) {
 
         AtomicInteger cnt = this.clientCount.get(this.buildSessionKey(namespace, userId));
 
@@ -179,7 +179,7 @@ class SseSessionManager {
      * 
      * @return 合計接続数
      */
-    int totalConnectionCount() {
+    public int totalConnectionCount() {
 
         return this.totalConnections.get();
     }

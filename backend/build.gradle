@@ -40,6 +40,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-log4j2'
 	implementation 'com.lmax:disruptor:3.4.4'
 
+	// --- OSHI (for Actuator system info) ---
+	implementation 'com.github.oshi:oshi-core:6.9.2'
+
 	// --- Lombok ---
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'

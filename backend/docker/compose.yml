@@ -1,0 +1,49 @@
+services:
+  nginx-serivce:
+    image: nginx:latest
+    container_name: sse-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+    depends_on:
+      - app1-service
+      - app2-service
+
+  redis-service:
+    image: redis
+    container_name: sse-redis
+
+  app1-service:
+    image: azul/zulu-openjdk:21
+    container_name: sse-app1
+    environment:
+      REDIS_HOST: redis-service
+      REDIS_PORT: 6379
+      APP_PORT: 8081
+      APP_NAMESPACE: namespace-a
+    volumes:
+      - ./app/app.jar:/app/app.jar
+    command: ["java", "-jar", "/app/app.jar"]
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis-service
+
+  app2-service:
+    image: azul/zulu-openjdk:21
+    container_name: sse-app2
+    environment:
+      REDIS_HOST: redis-service
+      REDIS_PORT: 6379
+      APP_PORT: 8082
+      APP_NAMESPACE: namespace-b
+    volumes:
+      - ./app/app.jar:/app/app.jar
+    command: ["java", "-jar", "/app/app.jar"]
+    ports:
+      - "8082:8082"
+    depends_on:
+      - redis-service
+

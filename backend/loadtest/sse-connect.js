@@ -1,3 +1,5 @@
+// 接続負荷テスト
+
 import http from "k6/http";
 import { sleep, check } from "k6";
 

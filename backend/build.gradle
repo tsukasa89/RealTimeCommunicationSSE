@@ -54,14 +54,14 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
-tasks.register('loadTest', Exec) {
+tasks.register('localTestConnect', Exec) {
 	group = 'verification'
 	description = 'Run SSE load test with k6'
 
-	commandLine 'k6', 'run', 'loadtest/sse-test.js'
+	commandLine 'k6', 'run', 'loadtest/sse-connect.js'
 
 	// Windows 対応
 	if (System.getProperty('os.name').toLowerCase().contains('windows')) {
-		commandLine 'cmd', '/c', 'k6 run loadtest/sse-test.js'
+		commandLine 'cmd', '/c', 'k6 run loadtest/sse-connect.js'
 	}
 }

@@ -3,7 +3,14 @@
 <head>
   <meta charset="utf-8">
   <title>Frontend</title>
-  <base href="/">
+  <script>
+    const pathElements = window.location.pathname.split('/');
+    if (pathElements.length === 3) { // /{namespace}/index.html
+      document.write('<base href="/' + pathElements[1] + '/">');
+    } else {
+      document.write('<base href="/">');
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>

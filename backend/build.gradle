@@ -65,3 +65,15 @@ tasks.register('localTestConnect', Exec) {
 		commandLine 'cmd', '/c', 'k6 run loadtest/sse-connect.js'
 	}
 }
+
+tasks.register('localTestScenario', Exec) {
+	group = 'verification'
+	description = 'Run SSE load test with k6'
+
+	commandLine 'k6', 'run', 'loadtest/sse-scenario.js'
+
+	// Windows 対応
+	if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+		commandLine 'cmd', '/c', 'k6 run loadtest/sse-scenario.js'
+	}
+}

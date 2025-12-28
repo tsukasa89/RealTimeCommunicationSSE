@@ -44,3 +44,9 @@ settings:
     heartbeat-interval-ms: 15000
     cors.allowed-origins:
       - 'http://localhost:4200'
+  scheduling:
+    enabled: true
+    job:
+      sse-session-monitor:
+        enabled: true
+        cron: '0 * * * * ?' # 毎分0秒に実行

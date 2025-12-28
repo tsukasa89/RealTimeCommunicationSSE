@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.SignalType;
 import reactor.core.publisher.Sinks;
 
 /**
@@ -72,10 +71,7 @@ class SseSessionManager {
                 })
                 .doFinally(signal -> {
 
-                    if (signal != SignalType.CANCEL) {
-
-                        this.unregisterConnection(sessionKey);
-                    }
+                    this.unregisterConnection(sessionKey);
                 });
     }
 

@@ -10,6 +10,6 @@ class RequestDto {
 
     /** ユーザーID */
     private String userId;
-    /** メッセージ */
-    private String message;
+    /** データ */
+    private Object data;
 }

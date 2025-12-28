@@ -132,7 +132,7 @@ class SseController {
         final String channel = messageFactory.buildRedisChannel(namespace, payload.getUserId());
 
         final String messageJson = messageFactory.buildMessageJson(
-                namespace, payload.getUserId(), payload.getMessage());
+                namespace, payload.getUserId(), payload.getData());
 
         return redisTemplate.convertAndSend(channel, messageJson).then();
     }

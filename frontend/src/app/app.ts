@@ -17,7 +17,7 @@ export class App implements OnInit, OnDestroy {
   private sse = inject(SseService);
   private sub?: Subscription;
 
-  messages = signal<string[]>([]);
+  data = signal<string[]>([]);
 
   ngOnInit(): void {
     //if (this.sub) return; // ← 二重防止
@@ -27,7 +27,7 @@ export class App implements OnInit, OnDestroy {
 
         console.log('Received SSE:', JSON.stringify(evt.data) + ' lastEventId:' + evt.lastEventId);
         const json = JSON.parse(evt.data);
-        this.messages.update(list => [...list, json.payload]);
+        this.data.update(list => [...list, JSON.stringify(json.payload)]);
       },
       error: (err) => console.error('SSE error', err),
     });

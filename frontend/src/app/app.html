@@ -1,10 +1,10 @@
-@if (messages().length === 0) {
+@if (data().length === 0) {
   <div>empty</div>
 } @else {
   <div>has data</div>
 }
 
-@for (m of messages(); track $index) {
+@for (m of data(); track $index) {
   <div>MSG: {{ m }}</div>
 }
 

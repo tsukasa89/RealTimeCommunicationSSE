@@ -45,11 +45,11 @@ settings:
     cors.allowed-origins:
       - 'http://localhost:4200'
   scheduling:
-    enabled: true
+    enabled: ${SSE_MONITOR_SCHEDULING_ENAMLED:true}
     job:
       sse-session-monitor:
-        enabled: true
-        cron: '0 * * * * ?' # 毎分0秒に実行
+        enabled: ${SSE_SESSION_MONITOR_ENAMLED:true}
+        cron: ${SSE_SESSION_MONITOR_CRON:0 * * * * ?} # 毎分0秒に実行
       resource-monitor:
-        enabled: true
-        cron: '0 * * * * ?' # 毎分0秒に実行
+        enabled: ${RESOURCE_MONITOR_ENAMLED:true}
+        cron: ${RESOURCE_MONITOR_CRON:0 * * * * ?} # 毎分0秒に実行

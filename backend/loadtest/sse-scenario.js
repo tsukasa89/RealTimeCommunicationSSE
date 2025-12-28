@@ -41,9 +41,7 @@ export function publish() {
   };
 
   http.post("http://localhost:8080/sse/notify", JSON.stringify(payload), {
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     timeout: "5s",
   });
 

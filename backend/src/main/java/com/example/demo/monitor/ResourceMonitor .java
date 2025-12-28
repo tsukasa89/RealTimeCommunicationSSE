@@ -79,3 +79,15 @@ class ResourceMonitor {
         return String.format("%.1f", v * 100);
     }
 }
+
+// @fomatter:off
+/*
+ * ネイティブメモリ確認
+ * JVM 起動オプションに下記を指定
+ * -XX:NativeMemoryTracking=summary
+ * -XX:+UnlockDiagnosticVMOptions
+ *
+ * 実行後 jcmd コマンドで確認（pid は jps コマンドで確認）
+ * $ jcmd <pid> VM.native_memory summary
+ */
+// @formatter:on

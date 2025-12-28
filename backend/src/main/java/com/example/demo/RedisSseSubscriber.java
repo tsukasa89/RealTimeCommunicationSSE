@@ -17,6 +17,9 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 class RedisSseSubscriber {
 
+    /** デバッグログ有効フラグ */
+    private final boolean isDebugLog = log.isDebugEnabled();
+
     /** コンストラクタ */
     RedisSseSubscriber(
             final ReactiveRedisMessageListenerContainer container,
@@ -28,9 +31,16 @@ class RedisSseSubscriber {
         // {channelPrefix}:{namespace}: を含む全チャンネルを購読
         final String channelPattern = channelPrefix + ":" + namespace + ":*";
         container.receive(new PatternTopic(channelPattern))
-                .doOnNext(msg -> log.info("Redis message received. channel={} body={}",
-                        msg.getChannel(), msg.getMessage()))
+                .doOnNext(msg -> {
+
+                    if (isDebugLog) {
+
+                        log.debug("Redis message received. channel={} body={}",
+                                msg.getChannel(), msg.getMessage());
+                    }
+                })
                 .subscribe(msg -> {
+
                     try {
 
                         // Redis Pub/Sub message

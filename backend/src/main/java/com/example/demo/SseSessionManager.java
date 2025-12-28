@@ -27,6 +27,8 @@ public class SseSessionManager {
     private final AtomicInteger totalConnections = new AtomicInteger(0);
     /** {namespace}:{userId} 単位の接続数を管理 */
     private final ConcurrentHashMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
+    /** デバッグログ有効フラグ */
+    private final boolean isDebugLog = log.isDebugEnabled();
 
     /** コンストラクタ */
     SseSessionManager(@Value("${settings.sse.max-connections:10}") final int maxConnections) {
@@ -89,7 +91,10 @@ public class SseSessionManager {
 
             if (remaining <= 0) {
 
-                log.info("cleanup sessionKey={}", sessionKey);
+                if (isDebugLog) {
+                
+                    log.debug("cleanup sessionKey={}", sessionKey);
+                }
 
                 sinks.remove(sessionKey);
 
@@ -130,7 +135,10 @@ public class SseSessionManager {
 
         if (sink != null) {
 
-            log.info("send() sessionKey={} event={}", sessionKey, event);
+            if (isDebugLog) {
+            
+                log.debug("send() sessionKey={} event={}", sessionKey, event);
+            }
 
             sink.tryEmitNext(event);
         }

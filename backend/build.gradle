@@ -159,7 +159,7 @@ gitProperties {
 	branch = System.getenv('GIT_BRANCH')
 }
 
-tasks.register('localTestConnect', Exec) {
+tasks.register('loadTestConnect', Exec) {
 	group = 'verification'
 	description = 'Run SSE load test with k6'
 
@@ -171,7 +171,7 @@ tasks.register('localTestConnect', Exec) {
 	}
 }
 
-tasks.register('localTestScenario', Exec) {
+tasks.register('loadTestScenario', Exec) {
 	group = 'verification'
 	description = 'Run SSE load test with k6'
 

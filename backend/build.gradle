@@ -29,7 +29,6 @@ configurations {
 	pmd7
 }
 
-
 dependencies {
 
 	// --- WebFlux ---
@@ -87,6 +86,20 @@ tasks.named('jacocoTestReport', JacocoReport) {
 		html.outputLocation = layout.buildDirectory.dir('jacocoHtml') // Customize HTML report destination
 		csv.required = false // Disable CSV report
 	}
+	// 除外設定
+	classDirectories.setFrom(
+	files(classDirectories.files.collect {
+		fileTree(dir: it, exclude: [
+			'com/example/demo/RtsseApplication.class',
+			'com/example/demo/config/**',
+			'com/example/demo/monitor/**',
+
+			'com/example/demo/SseMessage.class',
+			'**/*Dto.class',
+			])
+		})
+	)
+
 	// Ensure the report task runs after the tests have completed
 	dependsOn test 
 }
@@ -122,7 +135,6 @@ tasks.withType(com.github.spotbugs.snom.SpotBugsTask) {
 		html.outputLocation = file("$buildDir/reports/spotbugs/${name}.html")
 	}
 }
-
 
 gitProperties {
 	// \BOOT-INF\classes\git.properties に git 情報を出力

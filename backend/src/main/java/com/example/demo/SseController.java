@@ -79,7 +79,7 @@ class SseController {
             @RequestHeader(value = "Last-Event-ID", required = false) final String lastEventId) {
 
         // 接続数チェック
-        if (!sessionManager.canAcceptConnect()) {
+        if (!this.sessionManager.canAcceptConnect()) {
 
             response.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
 
@@ -95,10 +95,10 @@ class SseController {
         log.debug("SSE connect userId={}, lastEventId={}", userId, lastEventId);
 
         // ユーザ別 SSE ストリーム
-        final Flux<ServerSentEvent<String>> stream = sessionManager.connect(userId);
+        final Flux<ServerSentEvent<String>> stream = this.sessionManager.connect(userId);
 
         // heartbeat（接続維持 + フロント監視用）
-        final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(heartbeatInterval))
+        final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(this.heartbeatInterval))
                 .map(t -> ServerSentEvent.<String>builder()
                         .event("heartbeat")
                         .comment("keep-alive")
@@ -134,11 +134,11 @@ class SseController {
             log.debug("notify request={}", payload);
         }
 
-        final String channel = messageFactory.buildRedisChannel(namespace, payload.getUserId());
+        final String channel = this.messageFactory.buildRedisChannel(this.namespace, payload.getUserId());
 
-        final String messageJson = messageFactory.buildMessageJson(
-                namespace, payload.getUserId(), payload.getData());
+        final String messageJson = this.messageFactory.buildMessageJson(
+                this.namespace, payload.getUserId(), payload.getData());
 
-        return redisTemplate.convertAndSend(channel, messageJson).then();
+        return this.redisTemplate.convertAndSend(channel, messageJson).then();
     }
 }

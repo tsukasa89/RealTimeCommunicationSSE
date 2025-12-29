@@ -41,6 +41,7 @@ settings:
     redis-channel-prefix: 'sse'
     namespace: ${APP_NAMESPACE:default}
     max-connections: 1000   # 最大接続数
+    client-timeout-ms: 30000
     heartbeat-interval-ms: 15000
     cors.allowed-origins:
       - 'http://localhost:4200'

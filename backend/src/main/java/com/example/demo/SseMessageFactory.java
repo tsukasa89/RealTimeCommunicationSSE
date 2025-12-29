@@ -63,7 +63,7 @@ class SseMessageFactory {
 
         try {
 
-            return mapper.writeValueAsString(msg);
+            return this.mapper.writeValueAsString(msg);
         } catch (final JacksonException e) {
 
             throw new RuntimeException(e);

@@ -3,6 +3,7 @@ plugins {
 	id 'jacoco'
 	id 'org.springframework.boot' version '4.0.1'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'com.gorylenko.gradle-git-properties' version '2.5.4'
 }
 
 group = 'com.example'
@@ -86,6 +87,15 @@ tasks.named('jacocoTestReport', JacocoReport) {
 
 bootJar {
 	archiveFileName = "app.jar"
+}
+
+gitProperties {
+	// \BOOT-INF\classes\git.properties に git 情報を出力
+
+	// プロジェクトルートに .git は無いため、1つ上を参照するように設定
+	dotGitDirectory = file("../.git")
+	// DevOps 等で環境変数からブランチ名を取得する場合の設定
+	branch = System.getenv('GIT_BRANCH')
 }
 
 tasks.register('localTestConnect', Exec) {

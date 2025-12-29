@@ -111,6 +111,15 @@ bootJar {
 	archiveFileName = "app.jar"
 }
 
+bootRun {
+	jvmArgs = [
+		"-Xmx256m",
+		"-XX:MaxDirectMemorySize=32m",
+		"-XX:NativeMemoryTracking=summary",
+		"-XX:+UnlockDiagnosticVMOptions"
+	]
+}
+
 tasks.register('pmd7Check', JavaExec) {
 	group = "verification"
 	description = "Run PMD 7.x analysis"

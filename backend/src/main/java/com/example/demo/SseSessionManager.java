@@ -66,6 +66,18 @@ public class SseSessionManager {
                     // userId 単位の接続カウントを増やす
                     this.clientCount.computeIfAbsent(userId, id -> new AtomicInteger()).incrementAndGet();
                 })
+                .doOnCancel(() -> {
+
+                    if (log.isDebugEnabled()) {
+                        log.warn("SSE doOnCancel userId={}", userId);
+                    }
+                })
+                .doOnError(e -> {
+
+                    if (log.isDebugEnabled()) {
+                        log.warn("SSE doOnError userId={}", userId, e);
+                    }
+                })
                 .doFinally(signal -> {
 
                     this.unregisterConnection(userId);
@@ -88,7 +100,11 @@ public class SseSessionManager {
 
                 log.debug("cleanup sessionKey={}", sessionKey);
 
-                sinks.remove(sessionKey);
+                Sinks.Many<ServerSentEvent<String>> sink = sinks.remove(sessionKey);
+                if (sink != null) {
+
+                    sink.tryEmitComplete();
+                }
 
                 return null;
             }
@@ -116,7 +132,11 @@ public class SseSessionManager {
                 log.debug("send() userId={} event={}", userId, event);
             }
 
-            sink.tryEmitNext(event);
+            var result = sink.tryEmitNext(event);
+
+            if (result.isFailure()) {
+                log.warn("emit failed userId={} reason={}", userId, result);
+            }
         }
     }
 

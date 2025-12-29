@@ -40,6 +40,9 @@ dependencies {
 	// --- Actuator ---
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
+	// --- OpenAPI / Swagger ---
+	implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:3.0.0'
+
 	// --- Log4j2 ---
 	implementation 'org.springframework.boot:spring-boot-starter-log4j2'
 	implementation 'com.lmax:disruptor:3.4.4'

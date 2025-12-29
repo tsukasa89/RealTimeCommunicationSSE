@@ -17,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -26,6 +30,7 @@ import reactor.core.publisher.Mono;
  */
 @RestController
 @RequestMapping("/sse")
+@Tag(name = "SSE API", description = "SSE API")
 @Slf4j
 class SseController {
 
@@ -57,12 +62,16 @@ class SseController {
 
     /**
      * SSE 接続エンドポイント
+     * <p>
+     * Swagger 除外
+     * </p>
      * 
      * @param response    HTTP レスポンス
      * @param userId      ユーザーID
      * @param lastEventId クライアントの最終受信イベントID
      * @return SSE Flux
      */
+    @Hidden
     @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     Flux<ServerSentEvent<String>> connect(
             final ServerHttpResponse response,
@@ -117,6 +126,7 @@ class SseController {
      * @param payload 通知ペイロード
      * @return Mono<Void>
      */
+    @Operation(summary = "通知", description = "通知します")
     @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
     Mono<Void> notify(@RequestBody final RequestDto payload) {
 

@@ -1,5 +1,8 @@
 package com.example.demo;
 
+import java.util.Map;
+
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.ToString;
 
@@ -9,7 +12,9 @@ import lombok.ToString;
 class RequestDto {
 
     /** ユーザーID */
+    @Schema(description = "ユーザーID", example = "user01")
     private String userId;
     /** データ */
-    private Object data;
+    @Schema(description = "任意のJSONオブジェクト", example = "{\"message\":\"value\"}")
+    private Map<String, Object> data;
 }

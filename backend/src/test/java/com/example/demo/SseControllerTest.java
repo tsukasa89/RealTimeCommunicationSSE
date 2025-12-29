@@ -3,6 +3,9 @@ package com.example.demo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -66,7 +69,9 @@ class SseControllerTest {
 
         RequestDto dto = new RequestDto();
         dto.setUserId("u1");
-        dto.setData("d");
+        Map<String, Object> data = new HashMap<>();
+        data.put("key", "value");
+        dto.setData(data);
 
         StepVerifier.create(controller.notify(dto))
                 .verifyComplete();

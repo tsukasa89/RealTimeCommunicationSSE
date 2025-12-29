@@ -1,6 +1,7 @@
 package com.example.demo;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -22,13 +23,11 @@ public class SseSessionManager {
     /** 最大接続数 */
     private final int maxConnections;
     /** セッションごとの Sinks 管理 */
-    private final ConcurrentHashMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
     /** グローバル接続数を管理 */
     private final AtomicInteger totalConnections = new AtomicInteger(0);
     /** {namespace}:{userId} 単位の接続数を管理 */
-    private final ConcurrentHashMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
-    /** デバッグログ有効フラグ */
-    private final boolean isDebugLog = log.isDebugEnabled();
+    private final ConcurrentMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
 
     /** コンストラクタ */
     SseSessionManager(@Value("${settings.sse.max-connections:10}") final int maxConnections) {
@@ -39,7 +38,7 @@ public class SseSessionManager {
     /**
      * 新規接続の登録
      * 
-     * @param userId    ユーザーID
+     * @param userId ユーザーID
      * @return SSE Flux
      */
     Flux<ServerSentEvent<String>> connect(final String userId) {
@@ -50,7 +49,7 @@ public class SseSessionManager {
     /**
      * 接続登録の内部処理
      * 
-     * @param userId    ユーザーID
+     * @param userId ユーザーID
      * @return SSE Flux
      */
     private Flux<ServerSentEvent<String>> registerConnection(String userId) {
@@ -87,10 +86,7 @@ public class SseSessionManager {
 
             if (remaining <= 0) {
 
-                if (isDebugLog) {
-                
-                    log.debug("cleanup sessionKey={}", sessionKey);
-                }
+                log.debug("cleanup sessionKey={}", sessionKey);
 
                 sinks.remove(sessionKey);
 
@@ -107,8 +103,8 @@ public class SseSessionManager {
     /**
      * SSE メッセージ送信
      * 
-     * @param userId    ユーザーID
-     * @param event     Server-Sent Event
+     * @param userId ユーザーID
+     * @param event  Server-Sent Event
      */
     void send(final String userId, final ServerSentEvent<String> event) {
 
@@ -116,8 +112,7 @@ public class SseSessionManager {
 
         if (sink != null) {
 
-            if (isDebugLog) {
-            
+            if (log.isDebugEnabled()) {
                 log.debug("send() userId={} event={}", userId, event);
             }
 
@@ -140,7 +135,7 @@ public class SseSessionManager {
     /**
      * 指定セッションが登録済みか
      * 
-     * @param userId    ユーザーID
+     * @param userId ユーザーID
      * @return 登録済みなら true
      */
     boolean isRegistered(final String userId) {
@@ -151,7 +146,7 @@ public class SseSessionManager {
     /**
      * 指定セッションのクライアント接続数を取得
      * 
-     * @param userId    ユーザーID
+     * @param userId ユーザーID
      * @return クライアント接続数
      */
     public int clientConnectionCount(final String userId) {

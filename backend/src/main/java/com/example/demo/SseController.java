@@ -39,8 +39,6 @@ class SseController {
     private final String namespace;
     /** ハートビート間隔(ms) */
     private final long heartbeatInterval;
-    /** デバッグログ有効フラグ */
-    private final boolean isDebugLog = log.isDebugEnabled();
 
     /** コンストラクタ */
     SseController(
@@ -85,10 +83,7 @@ class SseController {
         response.getHeaders().add("X-Accel-Buffering", "no"); // Ingress/Nginx 対策
         // Connection ヘッダは設定しない（WebFlux/Proxy に任せる）
 
-        if (isDebugLog) {
-
-            log.debug("SSE connect userId={}, lastEventId={}", userId, lastEventId);
-        }
+        log.debug("SSE connect userId={}, lastEventId={}", userId, lastEventId);
 
         // ユーザ別 SSE ストリーム
         final Flux<ServerSentEvent<String>> stream = sessionManager.connect(userId);
@@ -103,13 +98,14 @@ class SseController {
 
         return Flux.merge(stream, heartbeat)
                 .doOnSubscribe(s -> {
-                    if (isDebugLog) {
 
+                    if (log.isDebugEnabled()) {
                         log.debug("SSE subscribe start userId={}", userId);
                     }
                 })
                 .doFinally(signal -> {
-                    if (isDebugLog) {
+
+                    if (log.isDebugEnabled()) {
                         log.debug("SSE disconnected userId={}, signal={}", userId, signal);
                     }
                 });
@@ -124,8 +120,7 @@ class SseController {
     @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
     Mono<Void> notify(@RequestBody final RequestDto payload) {
 
-        if (isDebugLog) {
-
+        if (log.isDebugEnabled()) {
             log.debug("notify request={}", payload);
         }
 

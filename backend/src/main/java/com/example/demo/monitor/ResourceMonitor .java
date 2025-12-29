@@ -49,9 +49,11 @@ class ResourceMonitor {
         final long free = rt.freeMemory();
         final long used = total - free;
 
-        log.info(
-                "[SYS] CPU={}%, MemUsed={}MB / {}MB, [JVM] HeapUsed={}MB / {}MB (max={}MB)",
-                percent(cpuLoad), mb(usedMem), mb(totalMem), mb(used), mb(total), mb(max));
+        if (log.isInfoEnabled()) {
+            log.info(
+                    "[SYS] CPU={}%, MemUsed={}MB / {}MB, [JVM] HeapUsed={}MB / {}MB (max={}MB)",
+                    percent(cpuLoad), mb(usedMem), mb(totalMem), mb(used), mb(total), mb(max));
+        }
     }
 
     /**

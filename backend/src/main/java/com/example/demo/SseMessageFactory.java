@@ -1,11 +1,13 @@
 package com.example.demo;
 
 import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -13,6 +15,7 @@ import tools.jackson.databind.ObjectMapper;
  * SSE メッセージファクトリ
  */
 @Component
+@Slf4j
 class SseMessageFactory {
 
     /** Jackson ObjectMapper */
@@ -35,9 +38,9 @@ class SseMessageFactory {
         try {
 
             hostName = InetAddress.getLocalHost().getHostName();
-        } catch (final Exception e) {
+        } catch (final UnknownHostException e) {
 
-            // no-op
+            log.warn("Failed to get host name.", e);
         }
         this.hostName = hostName;
     }

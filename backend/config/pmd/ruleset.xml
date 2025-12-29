@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Custom PMD 7 Ruleset"
+         xmlns="https://pmd.github.io/pmd-7.0.0/ruleset/3.0.0">
+
+    <description>PMD 7 ruleset</description>
+
+    <rule ref="category/java/bestpractices.xml"/>
+    <rule ref="category/java/errorprone.xml"/>
+    <rule ref="category/java/performance.xml"/>
+
+</ruleset>

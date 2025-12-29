@@ -32,6 +32,8 @@ class SseSessionMonitor {
     @Async
     void asyncExecute() {
 
-        log.info("SSE Tocal Connections: {}", sessionManager.totalConnectionCount());
+        if (log.isInfoEnabled()) {
+            log.info("SSE Tocal Connections: {}", sessionManager.totalConnectionCount());
+        }
     }
 }

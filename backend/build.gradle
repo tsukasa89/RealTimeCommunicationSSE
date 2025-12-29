@@ -24,6 +24,8 @@ configurations {
 	all {
 		exclude group: 'org.springframework.boot', module: 'spring-boot-starter-logging'
 	}
+
+	pmd7
 }
 
 
@@ -58,6 +60,9 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive-test'
 	testImplementation 'org.mockito:mockito-junit-jupiter'
 	testImplementation 'org.mockito:mockito-core'
+
+	// --- PMD 7 ---
+	pmd7 "net.sourceforge.pmd:pmd-dist:7.19.0"
 }
 
 tasks.named('test') {
@@ -88,6 +93,24 @@ tasks.named('jacocoTestReport', JacocoReport) {
 bootJar {
 	archiveFileName = "app.jar"
 }
+
+tasks.register('pmd7Check', JavaExec) {
+	group = "verification"
+	description = "Run PMD 7.x analysis"
+
+	classpath = configurations.pmd7
+	mainClass = "net.sourceforge.pmd.cli.PmdCli"
+
+	args = [
+		"check",
+		"--dir", "src/main/java",
+		"--rulesets", "config/pmd/ruleset.xml",
+		"--format", "html",
+		"--report-file", "$buildDir/reports/pmd/pmd7-report.html"
+	]
+}
+
+
 
 gitProperties {
 	// \BOOT-INF\classes\git.properties に git 情報を出力

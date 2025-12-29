@@ -17,9 +17,6 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 class RedisSseSubscriber {
 
-    /** デバッグログ有効フラグ */
-    private final boolean isDebugLog = log.isDebugEnabled();
-
     /** コンストラクタ */
     RedisSseSubscriber(
             final ReactiveRedisMessageListenerContainer container,
@@ -33,33 +30,27 @@ class RedisSseSubscriber {
         container.receive(new PatternTopic(channelPattern))
                 .doOnNext(msg -> {
 
-                    if (isDebugLog) {
-
+                    if (log.isDebugEnabled()) {
                         log.debug("Redis message received. channel={} body={}",
                                 msg.getChannel(), msg.getMessage());
                     }
                 })
-                .subscribe(msg -> {
+                .map(msg -> {
 
-                    try {
+                    final String message = msg.getMessage();
+                    final SseMessage sse = mapper.readValue(message, SseMessage.class);
 
-                        // Redis Pub/Sub message
-                        final String message = msg.getMessage();
+                    final ServerSentEvent<String> event = ServerSentEvent.<String>builder()
+                            .id(sse.eventId())
+                            .event(sse.type())
+                            .data(message)
+                            .build();
 
-                        final SseMessage sse = mapper.readValue(message, SseMessage.class);
+                    sessionManager.send(sse.userId(), event);
+                    return msg;
+                })
+                .onErrorContinue((e, msg) -> log.error("Failed to handle redis message. msg=" + msg, e))
+                .subscribe();
 
-                        final ServerSentEvent<String> event = ServerSentEvent.<String>builder()
-                                .id(sse.eventId())
-                                .event(sse.type())
-                                .data(message)
-                                .build();
-
-                        sessionManager.send(sse.userId(), event);
-
-                    } catch (final Exception e) {
-
-                        log.error("Failed to handle redis message", e);
-                    }
-                });
     }
 }

@@ -4,6 +4,7 @@ plugins {
 	id 'org.springframework.boot' version '4.0.1'
 	id 'io.spring.dependency-management' version '1.1.7'
 	id 'com.github.spotbugs' version '5.0.13'
+	id	'org.owasp.dependencycheck' version '12.1.9'
 	id 'com.gorylenko.gradle-git-properties' version '2.5.4'
 }
 
@@ -147,6 +148,20 @@ tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
 	reports.create("html") {
 		required.set(true)
 		outputLocation.set(file("$buildDir/reports/spotbugs/${name}.html"))
+	}
+}
+
+// ./gradlew clean dependencyCheckAnalyze --info --warning-mode all
+dependencyCheck {
+	failBuildOnCVSS = 11.0
+	suppressionFile = 'config/dependencycheck/dependency-check-suppressions.xml'
+	formats = ['HTML', 'JSON']
+	skipConfigurations = [
+		'testRuntimeClasspath',
+		'testCompileClasspath'
+	]
+	analyzers {
+		assemblyEnabled = false // Javaのみ
 	}
 }
 

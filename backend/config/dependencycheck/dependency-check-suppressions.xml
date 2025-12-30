@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions
+    xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+    <suppress>
+        <!-- Spring Boot 経由で利用されているが、対象機能（端末制御 / インタラクティブ入力）は使用していないため除外 -->
+        <gav regex="true">org\.jline:jline-.*</gav>
+        <cve>CVE-2023-50572</cve>
+    </suppress>
+
+</suppressions>

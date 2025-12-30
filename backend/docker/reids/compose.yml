@@ -1,0 +1,31 @@
+# https://learn.microsoft.com/en-us/azure/redis/overview
+# Azure Managed Redis supports Redis version 7.4.x
+
+services:
+  redis-primary:
+    image: redis:7.4
+    container_name: redis-primary
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+# パスワードを使う場合は以下を command: に追加
+#      --requirepass ${REDIS_PASSWORD}
+#    environment:
+#      - REDIS_PASSWORD=localredispassword
+
+  redis-replica:
+    image: redis:7.4
+    container_name: redis-replica
+    depends_on:
+      - redis-primary
+    command: >
+      redis-server
+      --replicaof redis-primary 6379
+# パスワードを使う場合は以下を command: に追加
+#      --masterauth ${REDIS_PASSWORD}
+#      --requirepass ${REDIS_PASSWORD}
+#    environment:
+#      - REDIS_PASSWORD=localredispassword

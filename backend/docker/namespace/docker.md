@@ -1,7 +1,7 @@
 # docker
 
 ```
-docker/
+namespace/
 ├─ compose.yml
 ├─ nginx/
 │   ├─ nginx.conf

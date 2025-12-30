@@ -9,9 +9,9 @@ export const publishLatency = new Trend("publish_latency");
 
 export let options = {
   scenarios: {
-    sse: {
+    sse_connections: {
       executor: "ramping-vus",
-      exec: "sse",
+      exec: "connect",
       startVUs: 0,
       stages: [
         { duration: "2m", target: 500 },
@@ -19,7 +19,7 @@ export let options = {
         { duration: "2m", target: 0 },
       ],
     },
-    publish: {
+    sse_publish: {
       executor: "constant-vus",
       exec: "publish",
       vus: 100,
@@ -33,7 +33,7 @@ export let options = {
   },
 };
 
-export function sse() {
+export function connect() {
   const userId = `user-${__VU}`;
   http.get(`http://localhost:8080/sse/connect?userId=${userId}`, {
     headers: { Accept: "text/event-stream" },
@@ -49,7 +49,7 @@ export function publish() {
   };
 
   const res = http.post(
-    "http://localhost:8080/sse/notify",
+    "http://localhost:8080/api/notify",
     JSON.stringify(payload),
     {
       headers: { "Content-Type": "application/json" },

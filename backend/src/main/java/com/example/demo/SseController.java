@@ -29,7 +29,6 @@ import reactor.core.publisher.Mono;
  * SSE Controller
  */
 @RestController
-@RequestMapping("/sse")
 @Tag(name = "SSE API", description = "SSE API")
 @Slf4j
 class SseController {
@@ -72,7 +71,7 @@ class SseController {
      * @return SSE Flux
      */
     @Hidden
-    @GetMapping(value = "/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @GetMapping(value = "/sse/connect", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     Flux<ServerSentEvent<String>> connect(
             final ServerHttpResponse response,
             @RequestParam final String userId,
@@ -127,7 +126,7 @@ class SseController {
      * @return Mono<Void>
      */
     @Operation(summary = "通知", description = "通知します")
-    @PostMapping(value = "/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/api/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
     Mono<Void> notify(@RequestBody final RequestDto payload) {
 
         if (log.isDebugEnabled()) {

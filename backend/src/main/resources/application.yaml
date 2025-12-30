@@ -36,6 +36,12 @@ management:
     env:
       show-values: always # 環境変数を常に表示
 
+logging:
+  level:
+    root: INFO
+    org.springframework: WARN
+    com.example.demo: INFO
+
 settings:
   sse:
     redis-channel-prefix: 'sse'

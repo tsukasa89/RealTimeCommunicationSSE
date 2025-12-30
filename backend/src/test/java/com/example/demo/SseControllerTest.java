@@ -67,7 +67,7 @@ class SseControllerTest {
 
         SseController controller = new SseController(manager, redis, factory, "ns", 1000);
 
-        RequestDto dto = new RequestDto();
+        NotifyRequestDto dto = new NotifyRequestDto();
         dto.setUserId("u1");
         Map<String, Object> data = new HashMap<>();
         data.put("key", "value");

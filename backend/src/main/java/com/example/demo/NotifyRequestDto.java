@@ -6,10 +6,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.ToString;
 
-/** リクエスト DTO */
+/** 通知リクエスト DTO */
 @Data
 @ToString
-class RequestDto {
+class NotifyRequestDto {
 
     /** ユーザーID */
     @Schema(description = "ユーザーID", example = "user01")

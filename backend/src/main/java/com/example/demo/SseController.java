@@ -126,7 +126,7 @@ class SseController {
      */
     @Operation(summary = "通知", description = "通知します")
     @PostMapping(value = "/api/notify", consumes = MediaType.APPLICATION_JSON_VALUE)
-    Mono<Void> notify(@RequestBody final RequestDto payload) {
+    Mono<Void> notify(@RequestBody final NotifyRequestDto payload) {
 
         if (log.isDebugEnabled()) {
             log.debug("notify request={}", payload);

@@ -38,9 +38,6 @@ export class App implements OnDestroy {
         console.error('SSE error', err);
         this.connected.set(false);
       },
-      complete: () => {
-        this.connected.set(false);
-      },
     });
   }
 

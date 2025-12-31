@@ -46,7 +46,16 @@ class SseController {
     /** クライアントタイムアウト(ms) */
     private final long clientTimeout;
 
-    /** コンストラクタ */
+    /**
+     * コンストラクタ
+     * 
+     * @param sessionManager    SSE セッションマネージャ
+     * @param redisTemplate     Redis テンプレート
+     * @param messageFactory    SSE メッセージファクトリ
+     * @param namespace         名前空間名
+     * @param heartbeatInterval ハートビート間隔(ms)
+     * @param clientTimeout     クライアントタイムアウト(ms)
+     */
     SseController(
             final SseSessionManager sessionManager,
             final ReactiveStringRedisTemplate redisTemplate,

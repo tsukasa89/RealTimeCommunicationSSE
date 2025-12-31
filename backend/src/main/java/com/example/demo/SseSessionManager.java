@@ -28,7 +28,11 @@ public class SseSessionManager {
     /** {namespace}:{userId} 単位の接続数を管理 */
     private final ConcurrentMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
 
-    /** コンストラクタ */
+    /**
+     * コンストラクタ
+     * 
+     * @param maxConnections 最大接続数
+     */
     SseSessionManager(
             @Value("${settings.sse.max-connections}") final int maxConnections) {
 

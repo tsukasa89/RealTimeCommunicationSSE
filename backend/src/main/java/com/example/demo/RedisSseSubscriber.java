@@ -17,7 +17,15 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 class RedisSseSubscriber {
 
-    /** コンストラクタ */
+    /**
+     * コンストラクタ
+     * 
+     * @param container      Redis メッセージリスナコンテナ
+     * @param sessionManager SSE セッションマネージャ
+     * @param mapper         ObjectMapper
+     * @param channelPrefix  Redis チャンネルプレフィックス
+     * @param namespace      ネームスペース
+     */
     RedisSseSubscriber(
             final ReactiveRedisMessageListenerContainer container,
             final SseSessionManager sessionManager,

@@ -25,7 +25,12 @@ class SseMessageFactory {
     /** ホスト名 */
     private final String hostName;
 
-    /** コンストラクタ */
+    /**
+     * コンストラクタ
+     * 
+     * @param mapper        ObjectMapper
+     * @param channelPrefix Redis チャンネルプレフィックス
+     */
     SseMessageFactory(
             final ObjectMapper mapper,
             @Value("${settings.sse.redis-channel-prefix}") final String channelPrefix) {

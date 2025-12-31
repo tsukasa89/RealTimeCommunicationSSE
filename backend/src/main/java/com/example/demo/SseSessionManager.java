@@ -30,7 +30,7 @@ public class SseSessionManager {
 
     /** コンストラクタ */
     SseSessionManager(
-            @Value("${settings.sse.max-connections:10}") final int maxConnections) {
+            @Value("${settings.sse.max-connections}") final int maxConnections) {
 
         this.maxConnections = maxConnections;
     }

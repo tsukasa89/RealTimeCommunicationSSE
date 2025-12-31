@@ -40,14 +40,14 @@ logging:
   level:
     root: INFO
     org.springframework: WARN
-    com.example.demo: INFO
+    com.example.demo: DEBUG
 
 settings:
   sse:
     redis-channel-prefix: 'sse'
     namespace: ${APP_NAMESPACE:default}
     max-connections: 1000   # 最大接続数
-    client-timeout-ms: 30000
+    client-timeout-ms: 60000
     heartbeat-interval-ms: 15000
     cors.allowed-origins:
       - 'http://localhost:4200'

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.ReactiveRedisMessageListenerContainer;
@@ -16,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 class RedisSseSubscriberTest {
 
     @Test
+    @DisplayName("Redis メッセージの処理が成功すること")
     void redis_message_success() throws Exception {
         ReactiveRedisMessageListenerContainer container = mock(ReactiveRedisMessageListenerContainer.class);
         SseSessionManager manager = mock(SseSessionManager.class);
@@ -43,6 +45,7 @@ class RedisSseSubscriberTest {
     }
 
     @Test
+    @DisplayName("Redis メッセージの JSON パースエラー時に例外が握りつぶされること")
     void redis_message_json_error() throws Exception {
         ReactiveRedisMessageListenerContainer container = mock(ReactiveRedisMessageListenerContainer.class);
         SseSessionManager manager = mock(SseSessionManager.class);

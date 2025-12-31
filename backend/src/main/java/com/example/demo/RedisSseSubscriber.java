@@ -22,8 +22,8 @@ class RedisSseSubscriber {
             final ReactiveRedisMessageListenerContainer container,
             final SseSessionManager sessionManager,
             final ObjectMapper mapper,
-            @Value("${settings.sse.redis-channel-prefix:sse}") final String channelPrefix,
-            @Value("${settings.sse.namespace:'default'}") final String namespace) {
+            @Value("${settings.sse.redis-channel-prefix}") final String channelPrefix,
+            @Value("${settings.sse.namespace}") final String namespace) {
 
         // {channelPrefix}:{namespace}: を含む全チャンネルを購読
         final String channelPattern = channelPrefix + ":" + namespace + ":*";

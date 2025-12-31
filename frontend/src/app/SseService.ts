@@ -23,14 +23,16 @@ export class SseService {
         this.lastEventTime = Date.now();
 
         this.eventSource.onmessage = (evt) => {
-          this.lastEventTime = Date.now();
+          const json = JSON.parse(evt.data);
+
+          if (json.type === 'heartbeat') {
+            console.log('Received heartbeat:', JSON.stringify(json));
+            this.lastEventTime = Date.now();
+            return;
+          }
+
           observer.next(evt);
         };
-
-        this.eventSource.addEventListener('heartbeat', () => {
-          console.log('Received heartbeat');
-          this.lastEventTime = Date.now();
-        });
 
         this.eventSource.onerror = () => {
           this.eventSource?.close();
@@ -43,7 +45,7 @@ export class SseService {
             this.eventSource?.close();
             create();
           }
-        }, environment.heartbeatTimeout * 1000 / 2);
+        }, (environment.heartbeatTimeout * 1000) / 2);
       };
 
       create();

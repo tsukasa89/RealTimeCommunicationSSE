@@ -1,11 +1,20 @@
-@if (data().length === 0) {
-  <div>empty</div>
-} @else {
-  <div>has data</div>
-}
+<div style="margin-bottom: 1rem">
+  <label>
+    User ID:
+    <input type="text" [value]="userId()" (input)="userId.set($any($event.target).value)" />
+  </label>
 
-@for (m of data(); track $index) {
-  <div>MSG: {{ m }}</div>
+  <button (click)="startSse()" [disabled]="connected() || !userId()">Start</button>
+
+  <button (click)="stopSse()" [disabled]="!connected()">Stop</button>
+</div>
+
+@if (data().length === 0) {
+<div>empty</div>
+} @else {
+<div>has data</div>
+} @for (m of data(); track $index) {
+<div>MSG: {{ m }}</div>
 }
 
 <router-outlet />

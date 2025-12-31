@@ -1,39 +1,57 @@
-
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { CommonModule } from '@angular/common'; // ★追加
+import { CommonModule } from '@angular/common';
 import { SseService } from './SseService';
 import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-root',
-  standalone: true,                // ★明示推奨
-  imports: [CommonModule, RouterOutlet], // ★CommonModule追加
+  standalone: true,
+  imports: [CommonModule, RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App implements OnInit, OnDestroy {
-  protected readonly title = signal('frontend');
+export class App implements OnDestroy {
   private sse = inject(SseService);
   private sub?: Subscription;
 
+  // ===== signals =====
+  userId = signal('');
+  connected = signal(false);
   data = signal<string[]>([]);
 
-  ngOnInit(): void {
-    //if (this.sub) return; // ← 二重防止
+  /** SSE 接続開始 */
+  startSse(): void {
+    if (this.connected()) return;
 
-    this.sub = this.sse.connect('user-123').subscribe({
+    this.data.set([]); // 必要ならクリア
+    this.connected.set(true);
+
+    this.sub = this.sse.connect(this.userId()).subscribe({
       next: (evt) => {
+        console.log('Received SSE:', JSON.stringify(evt.data), 'lastEventId:', evt.lastEventId);
 
-        console.log('Received SSE:', JSON.stringify(evt.data) + ' lastEventId:' + evt.lastEventId);
         const json = JSON.parse(evt.data);
-        this.data.update(list => [...list, JSON.stringify(json.payload)]);
+        this.data.update((list) => [...list, JSON.stringify(json.payload)]);
       },
-      error: (err) => console.error('SSE error', err),
+      error: (err) => {
+        console.error('SSE error', err);
+        this.connected.set(false);
+      },
+      complete: () => {
+        this.connected.set(false);
+      },
     });
   }
 
-  ngOnDestroy(): void {
+  /** SSE 切断 */
+  stopSse(): void {
     this.sub?.unsubscribe();
+    this.sub = undefined;
+    this.connected.set(false);
+  }
+
+  ngOnDestroy(): void {
+    this.stopSse();
   }
 }

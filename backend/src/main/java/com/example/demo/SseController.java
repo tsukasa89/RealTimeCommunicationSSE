@@ -1,6 +1,7 @@
 package com.example.demo;
 
 import java.time.Duration;
+import java.util.concurrent.TimeoutException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -42,20 +43,24 @@ class SseController {
     private final String namespace;
     /** ハートビート間隔(ms) */
     private final long heartbeatInterval;
+    /** クライアントタイムアウト(ms) */
+    private final long clientTimeout;
 
     /** コンストラクタ */
     SseController(
             final SseSessionManager sessionManager,
             final ReactiveStringRedisTemplate redisTemplate,
             final SseMessageFactory messageFactory,
-            @Value("${settings.sse.namespace:'default'}") final String namespace,
-            @Value("${settings.sse.heartbeat-interval-ms:15000}") final long heartbeatInterval) {
+            @Value("${settings.sse.namespace}") final String namespace,
+            @Value("${settings.sse.heartbeat-interval-ms") final long heartbeatInterval,
+            @Value("${settings.sse.client-timeout-ms") final long clientTimeout) {
 
         this.sessionManager = sessionManager;
         this.redisTemplate = redisTemplate;
         this.messageFactory = messageFactory;
         this.namespace = namespace;
         this.heartbeatInterval = heartbeatInterval;
+        this.clientTimeout = clientTimeout;
     }
 
     /**
@@ -90,20 +95,33 @@ class SseController {
         response.getHeaders().add("X-Accel-Buffering", "no"); // Ingress/Nginx 対策
         // Connection ヘッダは設定しない（WebFlux/Proxy に任せる）
 
-        log.debug("SSE connect userId={}, lastEventId={}", userId, lastEventId);
+        if (log.isDebugEnabled()) {
+            log.debug("SSE connect userId={}, lastEventId={}", userId, lastEventId);
+        }
 
         // ユーザ別 SSE ストリーム
         final Flux<ServerSentEvent<String>> stream = this.sessionManager.connect(userId);
 
         // heartbeat（接続維持 + フロント監視用）
-        final Flux<ServerSentEvent<String>> heartbeat = Flux.interval(Duration.ofMillis(this.heartbeatInterval))
-                .map(t -> ServerSentEvent.<String>builder()
-                        .event("heartbeat")
-                        .comment("keep-alive")
-                        .data("{}")
-                        .build());
+        final Flux<ServerSentEvent<String>> heartbeat = Flux
+                .interval(Duration.ZERO, Duration.ofMillis(this.heartbeatInterval))
+                .map(t -> {
+                    long now = System.currentTimeMillis();
 
+                    if (log.isDebugEnabled()) {
+                        log.debug("SSE heartbeat emit userId={}, tick={}, ts={}",
+                                userId, t, now);
+                    }
+
+                    return ServerSentEvent.<String>builder()
+                            .data("{\"type\":\"heartbeat\",\"timestamp\":" + System.currentTimeMillis() + "}")
+                            .build();
+                });
         return Flux.merge(stream, heartbeat)
+                .timeout(Duration.ofMillis(clientTimeout))
+                .doOnError(TimeoutException.class,
+                        e -> log.warn("slow SSE client detected userId={}", userId))
+                .onErrorResume(TimeoutException.class, e -> Flux.empty())
                 .doOnSubscribe(s -> {
 
                     if (log.isDebugEnabled()) {

@@ -12,8 +12,9 @@ import reactor.test.StepVerifier;
 class SseSessionManagerTest {
 
     @Test
+    @DisplayName("接続と切断が正しく行えること")
     void connect_and_disconnect() {
-        SseSessionManager manager = new SseSessionManager(10, 30000);
+        SseSessionManager manager = new SseSessionManager(10);
 
         Flux<ServerSentEvent<String>> flux = manager.connect("user1");
 
@@ -32,8 +33,9 @@ class SseSessionManagerTest {
     }
 
     @Test
+    @DisplayName("登録されているユーザーにイベントを送信できること")
     void send_event_registered() {
-        SseSessionManager manager = new SseSessionManager(10, 30000);
+        SseSessionManager manager = new SseSessionManager(10);
 
         Flux<ServerSentEvent<String>> flux = manager.connect("user1");
 
@@ -47,8 +49,9 @@ class SseSessionManagerTest {
     }
 
     @Test
+    @DisplayName("登録されていないユーザーにイベントを送信しても例外が発生しないこと")
     void send_event_not_registered() {
-        SseSessionManager manager = new SseSessionManager(10, 30000);
+        SseSessionManager manager = new SseSessionManager(10);
 
         ServerSentEvent<String> event = ServerSentEvent.builder("data").event("msg").build();
 
@@ -59,7 +62,7 @@ class SseSessionManagerTest {
     @Test
     @DisplayName("接続上限に達している場合、接続を受け入れないこと")
     void canAcceptConnect_limit_while_connected() {
-        SseSessionManager manager = new SseSessionManager(1, 3000);
+        SseSessionManager manager = new SseSessionManager(1);
 
         Flux<ServerSentEvent<String>> flux = manager.connect("u1");
 
@@ -80,7 +83,7 @@ class SseSessionManagerTest {
     @Test
     @DisplayName("接続解除後は再接続できること")
     void canAcceptConnect_after_disconnect() {
-        SseSessionManager manager = new SseSessionManager(1, 3000);
+        SseSessionManager manager = new SseSessionManager(1);
 
         Flux<ServerSentEvent<String>> flux = manager.connect("u1");
 

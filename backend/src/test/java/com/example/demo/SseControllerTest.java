@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import reactor.test.StepVerifier;
 class SseControllerTest {
 
     @Test
+    @DisplayName("SSE 接続が成功すること")
     void connect_success() {
         SseSessionManager manager = mock(SseSessionManager.class);
         ReactiveStringRedisTemplate redis = mock(ReactiveStringRedisTemplate.class);
@@ -27,7 +29,7 @@ class SseControllerTest {
         when(manager.canAcceptConnect()).thenReturn(true);
         when(manager.connect("u1")).thenReturn(Flux.empty());
 
-        SseController controller = new SseController(manager, redis, factory, "ns", 1000);
+        SseController controller = new SseController(manager, redis, factory, "ns", 1000, 60000);
 
         MockServerHttpResponse response = new MockServerHttpResponse();
 
@@ -39,11 +41,12 @@ class SseControllerTest {
     }
 
     @Test
+    @DisplayName("SSE 接続が拒否されること")
     void connect_rejected() {
         SseSessionManager manager = mock(SseSessionManager.class);
         when(manager.canAcceptConnect()).thenReturn(false);
 
-        SseController controller = new SseController(manager, mock(), mock(), "ns", 1000);
+        SseController controller = new SseController(manager, mock(), mock(), "ns", 1000, 60000);
 
         MockServerHttpResponse response = new MockServerHttpResponse();
 
@@ -56,6 +59,7 @@ class SseControllerTest {
     }
 
     @Test
+    @DisplayName("通知が成功すること")
     void notify_success() {
         SseSessionManager manager = mock(SseSessionManager.class);
         ReactiveStringRedisTemplate redis = mock(ReactiveStringRedisTemplate.class);
@@ -65,7 +69,7 @@ class SseControllerTest {
         when(factory.buildMessageJson(any(), any(), any())).thenReturn("{}");
         when(redis.convertAndSend(any(), any())).thenReturn(Mono.just(1L));
 
-        SseController controller = new SseController(manager, redis, factory, "ns", 1000);
+        SseController controller = new SseController(manager, redis, factory, "ns", 1000, 60000);
 
         NotifyRequestDto dto = new NotifyRequestDto();
         dto.setUserId("u1");

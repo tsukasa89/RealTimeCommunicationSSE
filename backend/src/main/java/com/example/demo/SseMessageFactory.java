@@ -28,7 +28,7 @@ class SseMessageFactory {
     /** コンストラクタ */
     SseMessageFactory(
             final ObjectMapper mapper,
-            @Value("${settings.sse.redis-channel-prefix:sse}") final String channelPrefix) {
+            @Value("${settings.sse.redis-channel-prefix}") final String channelPrefix) {
 
         this.mapper = mapper;
         this.channelPrefix = channelPrefix;

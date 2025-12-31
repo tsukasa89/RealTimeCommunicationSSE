@@ -1,11 +1,8 @@
 package com.example.demo;
 
-import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.TimeoutException;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
@@ -24,8 +21,6 @@ public class SseSessionManager {
 
     /** 最大接続数 */
     private final int maxConnections;
-    /** クライアントタイムアウト(ms) */
-    private final long clientTimeout;
     /** セッションごとの Sinks 管理 */
     private final ConcurrentMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
     /** グローバル接続数を管理 */
@@ -35,11 +30,9 @@ public class SseSessionManager {
 
     /** コンストラクタ */
     SseSessionManager(
-            @Value("${settings.sse.max-connections:10}") final int maxConnections,
-            @Value("${settings.sse.client-timeout-ms:30000}") final long clientTimeout) {
+            @Value("${settings.sse.max-connections:10}") final int maxConnections) {
 
         this.maxConnections = maxConnections;
-        this.clientTimeout = clientTimeout;
     }
 
     /**
@@ -59,18 +52,12 @@ public class SseSessionManager {
      * @param userId ユーザーID
      * @return SSE Flux
      */
-    private Flux<ServerSentEvent<String>> registerConnection(String userId) {
+    private Flux<ServerSentEvent<String>> registerConnection(final String userId) {
 
         final Sinks.Many<ServerSentEvent<String>> sink = this.sinks.computeIfAbsent(userId,
                 k -> Sinks.many().multicast().directBestEffort());
 
         return sink.asFlux()
-                .timeout(Duration.ofMillis(this.clientTimeout))
-                .doOnError(TimeoutException.class,
-                        e -> log.warn("slow SSE client detected (timeout) userId={}", userId))
-                .onErrorResume(
-                        // TimeoutException 発生時は接続を終了する
-                        TimeoutException.class, e -> Flux.empty())
                 .doOnSubscribe(s -> {
 
                     // グローバル接続カウントを増やす
@@ -82,14 +69,12 @@ public class SseSessionManager {
                 .doOnCancel(() -> {
 
                     if (log.isDebugEnabled()) {
-                        log.warn("SSE doOnCancel userId={}", userId);
+                        log.debug("SSE doOnCancel userId={}", userId);
                     }
                 })
                 .doOnError(e -> {
 
-                    if (log.isDebugEnabled()) {
-                        log.warn("SSE doOnError userId={}", userId, e);
-                    }
+                    log.warn("SSE doOnError userId={}", userId, e);
                 })
                 .doFinally(signal -> {
 
@@ -111,7 +96,9 @@ public class SseSessionManager {
 
             if (remaining <= 0) {
 
-                log.debug("cleanup sessionKey={}", sessionKey);
+                if (log.isDebugEnabled()) {
+                    log.debug("cleanup sessionKey={}", sessionKey);
+                }
 
                 Sinks.Many<ServerSentEvent<String>> sink = this.sinks.remove(sessionKey);
                 if (sink != null) {
@@ -148,6 +135,7 @@ public class SseSessionManager {
             var result = sink.tryEmitNext(event);
 
             if (result.isFailure()) {
+
                 log.warn("emit failed userId={} reason={}", userId, result);
             }
         }

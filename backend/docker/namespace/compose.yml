@@ -55,6 +55,22 @@ services:
     depends_on:
       - redis-primary-service
 
+  app1-replica-service:
+    image: azul/zulu-openjdk:21
+    container_name: sse-app1-replica
+    environment:
+      REDIS_HOST: redis-primary-service
+      REDIS_PORT: 6379
+      APP_PORT: 8089
+      APP_NAMESPACE: namespace-a
+    volumes:
+      - ./app/app.jar:/app/app.jar
+    command: ["java", "-jar", "/app/app.jar"]
+    ports:
+      - "8089:8089"
+    depends_on:
+      - redis-primary-service
+
   app2-service:
     image: azul/zulu-openjdk:21
     container_name: sse-app2

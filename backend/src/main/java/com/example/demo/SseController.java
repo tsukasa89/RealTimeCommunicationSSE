@@ -52,8 +52,8 @@ class SseController {
             final ReactiveStringRedisTemplate redisTemplate,
             final SseMessageFactory messageFactory,
             @Value("${settings.sse.namespace}") final String namespace,
-            @Value("${settings.sse.heartbeat-interval-ms") final long heartbeatInterval,
-            @Value("${settings.sse.client-timeout-ms") final long clientTimeout) {
+            @Value("${settings.sse.heartbeat-interval-ms}") final long heartbeatInterval,
+            @Value("${settings.sse.client-timeout-ms}") final long clientTimeout) {
 
         this.sessionManager = sessionManager;
         this.redisTemplate = redisTemplate;

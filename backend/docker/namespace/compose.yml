@@ -11,15 +11,39 @@ services:
       - app1-service
       - app2-service
 
-  redis-service:
-    image: redis
-    container_name: sse-redis
+  # https://learn.microsoft.com/en-us/azure/redis/overview
+  # Azure Managed Redis supports Redis version 7.4.x
+  redis-primary-service:
+    image: redis:7.4
+    container_name: sse-redis-primary
+    command: >
+      redis-server
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+# パスワードを使う場合は以下を command: に追加
+#      --requirepass ${REDIS_PASSWORD}
+#    environment:
+#      - REDIS_PASSWORD=localredispassword
+
+  redis-replica-service:
+    image: redis:7.4
+    container_name: sse-redis-replica
+    depends_on:
+      - redis-primary-service
+    command: >
+      redis-server
+      --replicaof redis-primary-service 6379
+# パスワードを使う場合は以下を command: に追加
+#      --masterauth ${REDIS_PASSWORD}
+#      --requirepass ${REDIS_PASSWORD}
+#    environment:
+#      - REDIS_PASSWORD=localredispassword
 
   app1-service:
     image: azul/zulu-openjdk:21
     container_name: sse-app1
     environment:
-      REDIS_HOST: redis-service
+      REDIS_HOST: redis-primary-service
       REDIS_PORT: 6379
       APP_PORT: 8081
       APP_NAMESPACE: namespace-a
@@ -29,13 +53,13 @@ services:
     ports:
       - "8081:8081"
     depends_on:
-      - redis-service
+      - redis-primary-service
 
   app2-service:
     image: azul/zulu-openjdk:21
     container_name: sse-app2
     environment:
-      REDIS_HOST: redis-service
+      REDIS_HOST: redis-primary-service
       REDIS_PORT: 6379
       APP_PORT: 8082
       APP_NAMESPACE: namespace-b
@@ -45,5 +69,4 @@ services:
     ports:
       - "8082:8082"
     depends_on:
-      - redis-service
-
+      - redis-primary-service

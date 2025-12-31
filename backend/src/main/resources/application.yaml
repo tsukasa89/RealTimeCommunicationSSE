@@ -13,6 +13,12 @@ spring:
       repositories:
         enabled: false
 
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+
 server:
   port: ${APP_PORT:8080}
 
@@ -38,9 +44,9 @@ management:
 
 logging:
   level:
-    root: INFO
-    org.springframework: WARN
-    com.example.demo: DEBUG
+    root: 'INFO'
+    org.springframework: 'WARN'
+    com.example.demo: 'INFO'
 
 settings:
   sse:

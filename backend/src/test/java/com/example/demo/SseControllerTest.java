@@ -1,8 +1,10 @@
 package com.example.demo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -16,6 +18,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import reactor.test.scheduler.VirtualTimeScheduler;
 
 class SseControllerTest {
 
@@ -79,5 +82,46 @@ class SseControllerTest {
 
         StepVerifier.create(controller.notify(dto))
                 .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("connect がハートビートを定期的に送信すること")
+    void connect_emits_heartbeat_periodically() {
+        VirtualTimeScheduler.getOrSet();
+
+        SseSessionManager sessionManager = mock(SseSessionManager.class);
+        ReactiveStringRedisTemplate redisTemplate = mock(ReactiveStringRedisTemplate.class);
+        SseMessageFactory messageFactory = mock(SseMessageFactory.class);
+
+        when(sessionManager.canAcceptConnect()).thenReturn(true);
+        // ユーザーイベントは流さない
+        when(sessionManager.connect("u1")).thenReturn(Flux.never());
+
+        long heartbeatMs = 1_000;
+        long timeoutMs = 10_000;
+
+        SseController controller = new SseController(
+                sessionManager,
+                redisTemplate,
+                messageFactory,
+                "ns",
+                heartbeatMs,
+                timeoutMs);
+
+        MockServerHttpResponse response = new MockServerHttpResponse();
+
+        Flux<ServerSentEvent<String>> flux = controller.connect(response, "u1", null);
+
+        StepVerifier.withVirtualTime(() -> flux)
+                // 最初の heartbeat（Duration.ZERO）
+                .expectNextMatches(e -> e.data() != null && e.data().contains("\"type\":\"heartbeat\""))
+                // 2 回目の heartbeat
+                .thenAwait(Duration.ofMillis(heartbeatMs))
+                .expectNextMatches(e -> e.data() != null && e.data().contains("\"type\":\"heartbeat\""))
+                // 3 回目
+                .thenAwait(Duration.ofMillis(heartbeatMs))
+                .expectNextCount(1)
+                .thenCancel()
+                .verify();
     }
 }

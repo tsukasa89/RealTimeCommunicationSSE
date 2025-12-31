@@ -16,7 +16,9 @@ export class SseService {
     return new Observable((observer) => {
       const create = () => {
         this.eventSource?.close();
-        if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
+        if (this.heartbeatInterval) {
+          clearInterval(this.heartbeatInterval);
+        }
 
         this.eventSource = new EventSource(`${environment.sseUrl}sse/connect?userId=${userId}`);
 
@@ -24,7 +26,6 @@ export class SseService {
 
         this.eventSource.onmessage = (evt) => {
           const json = JSON.parse(evt.data);
-
           if (json.type === 'heartbeat') {
             console.log('Received heartbeat:', JSON.stringify(json));
             this.lastEventTime = Date.now();
@@ -52,7 +53,9 @@ export class SseService {
 
       return () => {
         this.eventSource?.close();
-        if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
+        if (this.heartbeatInterval) {
+          clearInterval(this.heartbeatInterval);
+        }
       };
     });
   }

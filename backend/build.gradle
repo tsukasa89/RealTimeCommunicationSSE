@@ -30,6 +30,16 @@ configurations {
 	pmd7
 }
 
+sourceSets {
+	loadtest {
+		java.srcDir 'src/loadtest/java'
+		resources.srcDir 'src/loadtest/resources'
+
+		compileClasspath += sourceSets.main.output + configurations.testCompileClasspath
+		runtimeClasspath += sourceSets.main.output + configurations.testRuntimeClasspath
+	}
+}
+
 dependencies {
 
 	// --- WebFlux ---
@@ -66,7 +76,11 @@ dependencies {
 	testImplementation 'org.mockito:mockito-core'
 
 	// --- PMD 7 ---
-	pmd7 "net.sourceforge.pmd:pmd-dist:7.19.0"
+	pmd7 'net.sourceforge.pmd:pmd-dist:7.19.0'
+
+	// loadtest 用 Lombok
+	loadtestCompileOnly 'org.projectlombok:lombok'
+	loadtestAnnotationProcessor 'org.projectlombok:lombok'
 }
 
 tasks.named('test') {
@@ -208,3 +222,11 @@ tasks.register('loadTestScenario', Exec) {
 		commandLine 'cmd', '/c', 'k6 run loadtest/sse-scenario.js'
 	}
 }
+
+tasks.register('loadTest', JavaExec) {
+	group = 'verification'
+	description = 'Run Java-based SSE load test'
+	classpath = sourceSets.loadtest.runtimeClasspath
+	mainClass = 'com.example.demo.SseLoadTestRunner'
+}
+

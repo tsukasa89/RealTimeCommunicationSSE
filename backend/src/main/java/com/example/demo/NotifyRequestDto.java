@@ -13,7 +13,7 @@ import lombok.ToString;
 @AllArgsConstructor
 @Data
 @ToString
-class NotifyRequestDto {
+public class NotifyRequestDto {
 
     /** ユーザーID */
     @Schema(description = "ユーザーID", example = "user01")

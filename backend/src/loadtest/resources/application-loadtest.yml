@@ -1,0 +1,5 @@
+loadtest:
+  base-url: 'http://localhost:8080'
+  clients: ${TEST_CLIENTS:1000}
+  publish-rate-ms: 50
+  test-duration-minutes: 10

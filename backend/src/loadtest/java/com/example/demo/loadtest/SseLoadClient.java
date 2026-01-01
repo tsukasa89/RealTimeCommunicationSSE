@@ -1,4 +1,4 @@
-package com.example.demo;
+package com.example.demo.loadtest;
 
 import java.util.concurrent.atomic.AtomicLong;
 

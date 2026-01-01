@@ -1,9 +1,11 @@
-package com.example.demo;
+package com.example.demo.loadtest;
 
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
+
+import com.example.demo.NotifyRequestDto;
 
 /**
  * 通知送信用クライアント（ロードテスト用）

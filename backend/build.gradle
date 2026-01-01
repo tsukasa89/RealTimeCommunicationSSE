@@ -223,10 +223,16 @@ tasks.register('loadTestScenario', Exec) {
 	}
 }
 
+tasks.named('processLoadtestResources') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
 tasks.register('loadTest', JavaExec) {
 	group = 'verification'
 	description = 'Run Java-based SSE load test'
 	classpath = sourceSets.loadtest.runtimeClasspath
-	mainClass = 'com.example.demo.SseLoadTestRunner'
+	mainClass = 'com.example.demo.loadtest.SseLoadTestApplication'
+	jvmArgs = [
+		"-Xmx128m"
+	]
+	dependsOn tasks.named('processLoadtestResources')
 }
-

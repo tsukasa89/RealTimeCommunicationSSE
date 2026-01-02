@@ -1,4 +1,4 @@
-// SSE + Redis 統合シナリオ
+// SSE 接続 + publish(Redis)
 
 import http from "k6/http";
 import { sleep, check } from "k6";

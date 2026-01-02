@@ -78,7 +78,7 @@ public class SseSessionManager {
                 })
                 .doOnError(e -> {
 
-                    log.warn("SSE doOnError userId={}", userId, e);
+                    log.warn("SSE doOnError userId=" + userId, e);
                 })
                 .doFinally(signal -> {
 

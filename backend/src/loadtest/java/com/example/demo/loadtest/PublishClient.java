@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientException;
 
 import com.example.demo.NotifyRequestDto;
 
@@ -54,7 +54,7 @@ public class PublishClient {
                 .toBodilessEntity()
                 .doOnSuccess(res -> success.incrementAndGet())
                 .doOnError(err -> failure.incrementAndGet())
-                .onErrorResume(WebClientRequestException.class, e -> {
+                .onErrorResume(WebClientException.class, e -> {
                     log.error("connect failed user={} {}", request.getUserId(), e.getMessage());
                     return Mono.empty();
                 })

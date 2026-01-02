@@ -4,12 +4,17 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 
 import com.example.demo.NotifyRequestDto;
+
+import lombok.extern.slf4j.Slf4j;
+import reactor.core.publisher.Mono;
 
 /**
  * 通知送信用クライアント（ロードテスト用）
  */
+@Slf4j
 public class PublishClient {
 
     private final WebClient client;
@@ -41,7 +46,7 @@ public class PublishClient {
      */
     public void send(final NotifyRequestDto request) {
 
-        client.post()
+        this.client.post()
                 .uri("/api/notify")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(request)
@@ -49,6 +54,10 @@ public class PublishClient {
                 .toBodilessEntity()
                 .doOnSuccess(res -> success.incrementAndGet())
                 .doOnError(err -> failure.incrementAndGet())
+                .onErrorResume(WebClientRequestException.class, e -> {
+                    log.error("connect failed user={} {}", request.getUserId(), e.getMessage());
+                    return Mono.empty();
+                })
                 .subscribe();
     }
 }

@@ -87,7 +87,7 @@ class SseLoadTestRunner {
                     received.get(), publishSuccess.get(), publishFailure.get());
         }, 10, 10, TimeUnit.SECONDS);
 
-        /* ---　テスト継続 --- */
+        /* --- テスト継続 --- */
         Thread.sleep(TimeUnit.MINUTES.toMillis(this.testDurationMinutes));
 
         /* --- 終了 --- */
@@ -95,6 +95,6 @@ class SseLoadTestRunner {
         publichScheduler.shutdownNow();
         logScheduler.shutdownNow();
 
-        System.out.println("Load test finished.");
+        log.info("Load test finished.");
     }
 }

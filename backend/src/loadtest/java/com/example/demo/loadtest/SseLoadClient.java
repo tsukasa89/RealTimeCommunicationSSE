@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
@@ -58,7 +59,10 @@ public class SseLoadClient {
                         log.debug("recv userId={} data={}", userId, evt.data());
                     }
                 })
-                .doOnError(e -> log.error("SSE error userId=" + userId, e))
+                .onErrorResume(WebClientRequestException.class, e -> {
+                    log.error("connect failed user={} {}", userId, e.getMessage());
+                    return Mono.empty();
+                })
                 .then();
     }
 }

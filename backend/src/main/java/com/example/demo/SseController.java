@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeoutException;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
@@ -164,6 +166,14 @@ class SseController {
         final String messageJson = this.messageFactory.buildMessageJson(
                 this.namespace, payload.getUserId(), payload.getData());
 
-        return this.redisTemplate.convertAndSend(channel, messageJson).then();
+        return this.redisTemplate
+                .convertAndSend(channel, messageJson)
+                .onErrorMap(ex -> {
+
+                    log.error("Redis publish failed. channel={}, reason={}", channel, ex.getMessage());
+
+                    return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Redis error");
+                })
+                .then();
     }
 }

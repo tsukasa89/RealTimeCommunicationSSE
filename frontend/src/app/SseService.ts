@@ -26,14 +26,14 @@ export class SseService {
 
         this.eventSource.onmessage = (evt) => {
           const json = JSON.parse(evt.data);
-          if (json.type === 'heartbeat') {
-            console.log('Received heartbeat:', JSON.stringify(json));
-            this.lastEventTime = Date.now();
-            return;
-          }
-
           observer.next(evt);
         };
+
+        this.eventSource.addEventListener('heartbeat', (evt: MessageEvent) => {
+          const json = JSON.parse(evt.data);
+          console.log('Received heartbeat:', json);
+          this.lastEventTime = Date.now();
+        });
 
         this.eventSource.onerror = () => {
           this.eventSource?.close();

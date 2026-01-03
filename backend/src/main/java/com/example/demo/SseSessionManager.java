@@ -1,8 +1,12 @@
 package com.example.demo;
 
+import java.util.Deque;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
@@ -13,7 +17,6 @@ import reactor.core.publisher.Sinks;
 
 /**
  * SSE セッション管理（ユーザー単位）
- * SSE Emitter 管理
  */
 @Component
 @Slf4j
@@ -21,138 +24,92 @@ public class SseSessionManager {
 
     /** 最大接続数 */
     private final int maxConnections;
-    /** セッションごとの Sinks 管理 */
-    private final ConcurrentMap<String, Sinks.Many<ServerSentEvent<String>>> sinks = new ConcurrentHashMap<>();
-    /** グローバル接続数を管理 */
+
+    /** リアルタイム配信用 Sink */
+    private final ConcurrentMap<String, Set<Sinks.Many<ServerSentEvent<String>>>> sinks = new ConcurrentHashMap<>();
+    /** 再送用イベント履歴（ユーザー単位） */
+    private final ConcurrentMap<String, Deque<ServerSentEvent<String>>> history = new ConcurrentHashMap<>();
+
+    /** グローバル接続数 */
     private final AtomicInteger totalConnections = new AtomicInteger(0);
-    /** {namespace}:{userId} 単位の接続数を管理 */
+
+    /** userId 単位の接続数 */
     private final ConcurrentMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
 
-    /**
-     * コンストラクタ
-     * 
-     * @param maxConnections 最大接続数
-     */
     SseSessionManager(
-            @Value("${settings.sse.max-connections}") final int maxConnections) {
+            @Value("${settings.sse.max-connections}") int maxConnections) {
 
         this.maxConnections = maxConnections;
     }
 
-    /**
-     * 新規接続の登録
-     * 
-     * @param userId ユーザーID
-     * @return SSE Flux
-     */
-    Flux<ServerSentEvent<String>> connect(final String userId) {
+    // =========================
+    // 接続処理
+    // =========================
 
-        return this.registerConnection(userId);
+    public Flux<ServerSentEvent<String>> connect(String userId, String lastEventId) {
+
+        Deque<ServerSentEvent<String>> events = history.getOrDefault(userId, new ConcurrentLinkedDeque<>());
+
+        Flux<ServerSentEvent<String>> replay = Flux.fromIterable(events)
+                .filter(e -> lastEventId == null ||
+                        (e.id() != null && e.id().compareTo(lastEventId) > 0));
+
+        return Flux.concat(
+                replay,
+                Flux.defer(() -> {
+
+                    Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().unicast().onBackpressureBuffer();
+
+                    sinks.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet())
+                            .add(sink);
+
+                    log.info("SUBSCRIBED userId={} sink={}",
+                            userId, System.identityHashCode(sink));
+
+                    totalConnections.incrementAndGet();
+                    clientCount
+                            .computeIfAbsent(userId, id -> new AtomicInteger())
+                            .incrementAndGet();
+
+                    return sink.asFlux()
+                            .doFinally(sig -> unregisterConnection(userId, sink));
+                }));
     }
 
-    /**
-     * 接続登録の内部処理
-     * 
-     * @param userId ユーザーID
-     * @return SSE Flux
-     */
-    private Flux<ServerSentEvent<String>> registerConnection(final String userId) {
+    private void unregisterConnection(String userId, Sinks.Many<ServerSentEvent<String>> sink) {
 
-        final Sinks.Many<ServerSentEvent<String>> sink = this.sinks.computeIfAbsent(userId,
-                k -> Sinks.many().multicast().directBestEffort());
-
-        return sink.asFlux()
-                .doOnSubscribe(s -> {
-
-                    // グローバル接続カウントを増やす
-                    this.totalConnections.incrementAndGet();
-
-                    // userId 単位の接続カウントを増やす
-                    this.clientCount.computeIfAbsent(userId, id -> new AtomicInteger()).incrementAndGet();
-                })
-                .doOnCancel(() -> {
-
-                    if (log.isDebugEnabled()) {
-                        log.debug("SSE doOnCancel userId={}", userId);
-                    }
-                })
-                .doOnError(e -> {
-
-                    log.warn("SSE doOnError userId=" + userId, e);
-                })
-                .doFinally(signal -> {
-
-                    this.unregisterConnection(userId);
-                });
-    }
-
-    /**
-     * 接続解除の内部処理
-     * 
-     * @param sessionKey セッションキー
-     */
-    private void unregisterConnection(final String sessionKey) {
-
-        // {namespace}:{userId} 単位の接続カウントを減らす
-        this.clientCount.computeIfPresent(sessionKey, (k, counter) -> {
-
-            int remaining = counter.decrementAndGet();
-
-            if (remaining <= 0) {
-
-                if (log.isDebugEnabled()) {
-                    log.debug("cleanup sessionKey={}", sessionKey);
-                }
-
-                Sinks.Many<ServerSentEvent<String>> sink = this.sinks.remove(sessionKey);
-                if (sink != null) {
-
-                    sink.tryEmitComplete();
-                }
-
-                return null;
-            }
-
-            return counter;
+        sinks.computeIfPresent(userId, (k, set) -> {
+            set.remove(sink);
+            return set.isEmpty() ? null : set;
         });
 
-        // グローバル接続カウントを減らす
-        this.totalConnections.decrementAndGet();
+        totalConnections.decrementAndGet();
     }
 
-    /**
-     * SSE メッセージ送信
-     * 
-     * @param userId ユーザーID
-     * @param event  Server-Sent Event
-     */
-    void send(final String userId, final ServerSentEvent<String> event) {
+    // =========================
+    // イベント送信
+    // =========================
 
-        final Sinks.Many<ServerSentEvent<String>> sink = this.sinks.get(userId);
+    void send(String userId, ServerSentEvent<String> event) {
 
-        if (sink != null) {
+        Set<Sinks.Many<ServerSentEvent<String>>> set = sinks.get(userId);
 
-            if (log.isDebugEnabled()) {
-                log.debug("send() userId={} event={}", userId, event);
-            }
-
-            var result = sink.tryEmitNext(event);
-
-            if (result.isFailure()) {
-
-                log.warn("emit failed userId={} reason={}", userId, result);
+        if (set != null) {
+            for (Sinks.Many<ServerSentEvent<String>> sink : set) {
+                Sinks.EmitResult result = sink.tryEmitNext(event);
+                if (result.isFailure()) {
+                    log.warn("emit failed userId={} reason={}", userId, result);
+                }
             }
         }
     }
 
-    /**
-     * 新規接続を受け入れ可能か
-     * 
-     * @return 受け入れ可能なら true
-     */
-    boolean canAcceptConnect() {
+    // =========================
+    // 接続制御
+    // =========================
 
-        return this.totalConnections.get() < this.maxConnections;
+    boolean canAcceptConnect() {
+        return totalConnections.get() < maxConnections;
     }
 
     // --- テスト・監視用 ---

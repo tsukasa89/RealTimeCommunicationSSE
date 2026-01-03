@@ -16,7 +16,7 @@ class SseSessionManagerTest {
     void connect_and_disconnect() {
         SseSessionManager manager = new SseSessionManager(10);
 
-        Flux<ServerSentEvent<String>> flux = manager.connect("user1");
+        Flux<ServerSentEvent<String>> flux = manager.connect("user1", null);
 
         StepVerifier.create(flux.take(1))
                 .then(() -> {
@@ -37,7 +37,7 @@ class SseSessionManagerTest {
     void send_event_registered() {
         SseSessionManager manager = new SseSessionManager(10);
 
-        Flux<ServerSentEvent<String>> flux = manager.connect("user1");
+        Flux<ServerSentEvent<String>> flux = manager.connect("user1", null);
 
         ServerSentEvent<String> event = ServerSentEvent.builder("data").event("msg").build();
 
@@ -64,7 +64,7 @@ class SseSessionManagerTest {
     void canAcceptConnect_limit_while_connected() {
         SseSessionManager manager = new SseSessionManager(1);
 
-        Flux<ServerSentEvent<String>> flux = manager.connect("u1");
+        Flux<ServerSentEvent<String>> flux = manager.connect("u1", null);
 
         StepVerifier.create(flux)
                 .then(() -> {
@@ -85,7 +85,7 @@ class SseSessionManagerTest {
     void canAcceptConnect_after_disconnect() {
         SseSessionManager manager = new SseSessionManager(1);
 
-        Flux<ServerSentEvent<String>> flux = manager.connect("u1");
+        Flux<ServerSentEvent<String>> flux = manager.connect("u1", null);
 
         StepVerifier.create(flux)
                 .thenCancel()

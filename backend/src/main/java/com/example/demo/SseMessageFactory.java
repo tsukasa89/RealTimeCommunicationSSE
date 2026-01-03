@@ -1,9 +1,5 @@
 package com.example.demo;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-import java.util.UUID;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -22,8 +18,6 @@ class SseMessageFactory {
     private final ObjectMapper mapper;
     /** Redis チャンネルプレフィックス */
     private final String channelPrefix;
-    /** ホスト名 */
-    private final String hostName;
 
     /**
      * コンストラクタ
@@ -37,17 +31,6 @@ class SseMessageFactory {
 
         this.mapper = mapper;
         this.channelPrefix = channelPrefix;
-
-        String hostName = "unknown-host";
-        ;
-        try {
-
-            hostName = InetAddress.getLocalHost().getHostName();
-        } catch (final UnknownHostException e) {
-
-            log.warn("Failed to get host name.", e);
-        }
-        this.hostName = hostName;
     }
 
     /**
@@ -60,7 +43,6 @@ class SseMessageFactory {
     String buildMessageJson(final String namespace, final String userId, final Object payload) {
 
         final SseMessage msg = new SseMessage(
-                hostName + "-" + UUID.randomUUID().toString(), // eventId 確定
                 namespace,
                 userId,
                 "message",

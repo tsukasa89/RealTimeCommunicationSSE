@@ -30,7 +30,7 @@ class SseControllerTest {
         SseMessageFactory factory = mock(SseMessageFactory.class);
 
         when(manager.canAcceptConnect()).thenReturn(true);
-        when(manager.connect("u1")).thenReturn(Flux.empty());
+        when(manager.connect("u1", null)).thenReturn(Flux.empty());
 
         SseController controller = new SseController(manager, redis, factory, "ns", 1000, 60000);
 
@@ -95,7 +95,7 @@ class SseControllerTest {
 
         when(sessionManager.canAcceptConnect()).thenReturn(true);
         // ユーザーイベントは流さない
-        when(sessionManager.connect("u1")).thenReturn(Flux.never());
+        when(sessionManager.connect("u1",null)).thenReturn(Flux.never());
 
         long heartbeatMs = 1_000;
         long timeoutMs = 10_000;

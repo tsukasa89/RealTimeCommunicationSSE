@@ -1,6 +1,7 @@
 package com.example.demo;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -110,7 +111,7 @@ class SseController {
         }
 
         // ユーザ別 SSE ストリーム
-        final Flux<ServerSentEvent<String>> stream = this.sessionManager.connect(userId);
+        Flux<ServerSentEvent<String>> stream = sessionManager.connect(userId, lastEventId);
 
         // heartbeat（接続維持 + フロント監視用）
         final Flux<ServerSentEvent<String>> heartbeat = Flux
@@ -124,14 +125,11 @@ class SseController {
                     }
 
                     return ServerSentEvent.<String>builder()
+                            .event("heartbeat")
                             .data("{\"type\":\"heartbeat\",\"timestamp\":" + System.currentTimeMillis() + "}")
                             .build();
                 });
         return Flux.merge(stream, heartbeat)
-                .timeout(Duration.ofMillis(clientTimeout))
-                .doOnError(TimeoutException.class,
-                        e -> log.warn("slow SSE client detected userId={}", userId))
-                .onErrorResume(TimeoutException.class, e -> Flux.empty())
                 .doOnSubscribe(s -> {
 
                     if (log.isDebugEnabled()) {
@@ -160,19 +158,25 @@ class SseController {
             log.debug("notify request={}", payload);
         }
 
-        final String channel = this.messageFactory.buildRedisChannel(this.namespace, payload.getUserId());
+        final String streamKey = "sse:" + this.namespace + ":events";
 
         final String messageJson = this.messageFactory.buildMessageJson(
                 this.namespace, payload.getUserId(), payload.getData());
 
-        return this.redisTemplate
-                .convertAndSend(channel, messageJson)
+        final Map<String, String> record = Map.of(
+                "payload", messageJson);
+
+        return redisTemplate
+                .opsForStream()
+                .add(streamKey, record)
+                .doOnNext(id -> log.debug("Stream add success. id={}", id))
                 .onErrorMap(ex -> {
 
-                    log.error("Redis publish failed. channel={}, reason={}", channel, ex.getMessage());
+                    log.error("Redis publish failed. reason={}", ex.getMessage());
 
                     return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Redis error");
                 })
                 .then();
+
     }
 }

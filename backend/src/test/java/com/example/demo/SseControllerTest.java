@@ -32,7 +32,7 @@ class SseControllerTest {
         when(manager.canAcceptConnect()).thenReturn(true);
         when(manager.connect("u1")).thenReturn(Flux.empty());
 
-        SseController controller = new SseController(manager, redis, factory, "ns", 1000, 60000);
+        SseController controller = new SseController(manager, redis, factory, "ns", 1000);
 
         MockServerHttpResponse response = new MockServerHttpResponse();
 
@@ -49,7 +49,7 @@ class SseControllerTest {
         SseSessionManager manager = mock(SseSessionManager.class);
         when(manager.canAcceptConnect()).thenReturn(false);
 
-        SseController controller = new SseController(manager, mock(), mock(), "ns", 1000, 60000);
+        SseController controller = new SseController(manager, mock(), mock(), "ns", 1000);
 
         MockServerHttpResponse response = new MockServerHttpResponse();
 
@@ -72,7 +72,7 @@ class SseControllerTest {
         when(factory.buildMessageJson(any(), any(), any())).thenReturn("{}");
         when(redis.convertAndSend(any(), any())).thenReturn(Mono.just(1L));
 
-        SseController controller = new SseController(manager, redis, factory, "ns", 1000, 60000);
+        SseController controller = new SseController(manager, redis, factory, "ns", 1000);
 
         NotifyRequestDto dto = new NotifyRequestDto();
         dto.setUserId("u1");
@@ -98,15 +98,13 @@ class SseControllerTest {
         when(sessionManager.connect("u1")).thenReturn(Flux.never());
 
         long heartbeatMs = 1_000;
-        long timeoutMs = 10_000;
 
         SseController controller = new SseController(
                 sessionManager,
                 redisTemplate,
                 messageFactory,
                 "ns",
-                heartbeatMs,
-                timeoutMs);
+                heartbeatMs);
 
         MockServerHttpResponse response = new MockServerHttpResponse();
 

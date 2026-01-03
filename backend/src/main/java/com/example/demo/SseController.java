@@ -1,7 +1,6 @@
 package com.example.demo;
 
 import java.time.Duration;
-import java.util.concurrent.TimeoutException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -44,8 +43,6 @@ class SseController {
     private final String namespace;
     /** ハートビート間隔(ms) */
     private final long heartbeatInterval;
-    /** クライアントタイムアウト(ms) */
-    private final long clientTimeout;
 
     /**
      * コンストラクタ
@@ -62,15 +59,13 @@ class SseController {
             final ReactiveStringRedisTemplate redisTemplate,
             final SseMessageFactory messageFactory,
             @Value("${settings.sse.namespace}") final String namespace,
-            @Value("${settings.sse.heartbeat-interval-ms}") final long heartbeatInterval,
-            @Value("${settings.sse.client-timeout-ms}") final long clientTimeout) {
+            @Value("${settings.sse.heartbeat-interval-ms}") final long heartbeatInterval) {
 
         this.sessionManager = sessionManager;
         this.redisTemplate = redisTemplate;
         this.messageFactory = messageFactory;
         this.namespace = namespace;
         this.heartbeatInterval = heartbeatInterval;
-        this.clientTimeout = clientTimeout;
     }
 
     /**
@@ -124,14 +119,11 @@ class SseController {
                     }
 
                     return ServerSentEvent.<String>builder()
+                            .event("heartbeat")
                             .data("{\"type\":\"heartbeat\",\"timestamp\":" + System.currentTimeMillis() + "}")
                             .build();
                 });
         return Flux.merge(stream, heartbeat)
-                .timeout(Duration.ofMillis(clientTimeout))
-                .doOnError(TimeoutException.class,
-                        e -> log.warn("slow SSE client detected userId={}", userId))
-                .onErrorResume(TimeoutException.class, e -> Flux.empty())
                 .doOnSubscribe(s -> {
 
                     if (log.isDebugEnabled()) {

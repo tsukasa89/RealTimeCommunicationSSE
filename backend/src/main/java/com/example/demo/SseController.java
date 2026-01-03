@@ -3,6 +3,9 @@ package com.example.demo;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.connection.stream.ReadOffset;
+import org.springframework.data.redis.connection.stream.StreamOffset;
+import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -105,7 +108,23 @@ class SseController {
         }
 
         // ユーザ別 SSE ストリーム
-        Flux<ServerSentEvent<String>> stream = sessionManager.connect(userId, lastEventId);
+        String streamKey = "sse:" + namespace + ":events";
+
+        // ★ Redis replay
+        Flux<ServerSentEvent<String>> replay = lastEventId == null
+                ? Flux.empty()
+                : redisTemplate.opsForStream()
+                        .read(
+                                StreamReadOptions.empty(),
+                                StreamOffset.create(streamKey, ReadOffset.from(lastEventId)))
+                        .map(r -> ServerSentEvent.<String>builder()
+                                .id(r.getId().getValue())
+                                .event("message")
+                                .data((String) r.getValue().get("payload"))
+                                .build());
+
+        // ★ live
+        Flux<ServerSentEvent<String>> live = sessionManager.connect(userId);
 
         // heartbeat（接続維持 + フロント監視用）
         final Flux<ServerSentEvent<String>> heartbeat = Flux
@@ -123,7 +142,7 @@ class SseController {
                             .data("{\"type\":\"heartbeat\",\"timestamp\":" + System.currentTimeMillis() + "}")
                             .build();
                 });
-        return Flux.merge(stream, heartbeat)
+        return Flux.merge(Flux.concat(replay, live), heartbeat)
                 .doOnSubscribe(s -> {
 
                     if (log.isDebugEnabled()) {

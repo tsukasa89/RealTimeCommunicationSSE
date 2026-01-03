@@ -1,9 +1,7 @@
 package com.example.demo;
 
-import java.util.Deque;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -22,93 +20,51 @@ import reactor.core.publisher.Sinks;
 @Slf4j
 public class SseSessionManager {
 
-    /** 最大接続数 */
     private final int maxConnections;
 
-    /** リアルタイム配信用 Sink */
+    // userId -> 接続ごとの sink 集合
     private final ConcurrentMap<String, Set<Sinks.Many<ServerSentEvent<String>>>> sinks = new ConcurrentHashMap<>();
-    /** 再送用イベント履歴（ユーザー単位） */
-    private final ConcurrentMap<String, Deque<ServerSentEvent<String>>> history = new ConcurrentHashMap<>();
+    private final AtomicInteger totalConnections = new AtomicInteger();
 
-    /** グローバル接続数 */
-    private final AtomicInteger totalConnections = new AtomicInteger(0);
-
-    /** userId 単位の接続数 */
-    private final ConcurrentMap<String, AtomicInteger> clientCount = new ConcurrentHashMap<>();
-
-    SseSessionManager(
-            @Value("${settings.sse.max-connections}") int maxConnections) {
-
+    SseSessionManager(@Value("${settings.sse.max-connections}") int maxConnections) {
         this.maxConnections = maxConnections;
     }
 
-    // =========================
-    // 接続処理
-    // =========================
+    public Flux<ServerSentEvent<String>> connect(String userId) {
+        return Flux.defer(() -> {
+            Sinks.Many<ServerSentEvent<String>> sink =
+                    Sinks.many().multicast().onBackpressureBuffer();
 
-    public Flux<ServerSentEvent<String>> connect(String userId, String lastEventId) {
+            sinks.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(sink);
+            totalConnections.incrementAndGet();
 
-        Deque<ServerSentEvent<String>> events = history.getOrDefault(userId, new ConcurrentLinkedDeque<>());
+            log.info("SUBSCRIBE userId={} sink={}", userId, System.identityHashCode(sink));
 
-        Flux<ServerSentEvent<String>> replay = Flux.fromIterable(events)
-                .filter(e -> lastEventId == null ||
-                        (e.id() != null && e.id().compareTo(lastEventId) > 0));
-
-        return Flux.concat(
-                replay,
-                Flux.defer(() -> {
-
-                    Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().multicast().onBackpressureBuffer();
-
-                    sinks.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet())
-                            .add(sink);
-
-                    log.info("SUBSCRIBED userId={} sink={}",
-                            userId, System.identityHashCode(sink));
-
-                    totalConnections.incrementAndGet();
-                    clientCount
-                            .computeIfAbsent(userId, id -> new AtomicInteger())
-                            .incrementAndGet();
-
-                    return sink.asFlux()
-                            .doFinally(sig -> unregisterConnection(userId, sink));
-                }));
-    }
-
-    private void unregisterConnection(String userId, Sinks.Many<ServerSentEvent<String>> sink) {
-
-        sinks.computeIfPresent(userId, (k, set) -> {
-            set.remove(sink);
-            return set.isEmpty() ? null : set;
+            return sink.asFlux()
+                    .doFinally(sig -> {
+                        sinks.computeIfPresent(userId, (k, set) -> {
+                            set.remove(sink);
+                            return set.isEmpty() ? null : set;
+                        });
+                        totalConnections.decrementAndGet();
+                        log.info("DISCONNECT userId={} sink={}", userId, System.identityHashCode(sink));
+                    });
         });
-
-        totalConnections.decrementAndGet();
     }
 
-    // =========================
-    // イベント送信
-    // =========================
-
-    void send(String userId, ServerSentEvent<String> event) {
-
+    public void send(String userId, ServerSentEvent<String> event) {
         Set<Sinks.Many<ServerSentEvent<String>>> set = sinks.get(userId);
+        if (set == null) return;
 
-        if (set != null) {
-            for (Sinks.Many<ServerSentEvent<String>> sink : set) {
-                Sinks.EmitResult result = sink.tryEmitNext(event);
-                if (result.isFailure()) {
-                    log.warn("emit failed userId={} reason={}", userId, result);
-                }
+        for (var sink : set) {
+            var r = sink.tryEmitNext(event);
+            if (r.isFailure()) {
+                log.warn("emit failed userId={} reason={}", userId, r);
             }
         }
     }
 
-    // =========================
-    // 接続制御
-    // =========================
-
-    boolean canAcceptConnect() {
+    public boolean canAcceptConnect() {
         return totalConnections.get() < maxConnections;
     }
 
@@ -123,19 +79,6 @@ public class SseSessionManager {
     boolean isRegistered(final String userId) {
 
         return this.sinks.containsKey(userId);
-    }
-
-    /**
-     * 指定セッションのクライアント接続数を取得
-     * 
-     * @param userId ユーザーID
-     * @return クライアント接続数
-     */
-    public int clientConnectionCount(final String userId) {
-
-        AtomicInteger cnt = this.clientCount.get(userId);
-
-        return cnt != null ? cnt.get() : 0;
     }
 
     /**

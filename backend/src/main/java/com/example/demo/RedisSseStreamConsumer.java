@@ -14,7 +14,6 @@ import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
-import io.lettuce.core.RedisCommandTimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.ObjectMapper;
@@ -32,16 +31,14 @@ class RedisSseStreamConsumer {
         String streamKey = "sse:" + namespace + ":events";
         String group = "sse-group";
 
-        // ✅ 1. Stream & Group 初期化
+        // Stream & Group 初期化
         redisTemplate.opsForStream()
                 .add(streamKey, Map.of("_init", "1"))
-                .then(
-                        redisTemplate.opsForStream()
-                                .createGroup(streamKey, ReadOffset.from("0-0"), group))
-                .onErrorResume(e -> Mono.empty()) // already exists
+                .then(redisTemplate.opsForStream()
+                        .createGroup(streamKey, ReadOffset.from("0-0"), group))
+                .onErrorResume(e -> Mono.empty())
                 .subscribe();
 
-        // consumer 名
         String consumerName;
         try {
             consumerName = InetAddress.getLocalHost().getHostName();
@@ -49,15 +46,12 @@ class RedisSseStreamConsumer {
             consumerName = "unknown";
         }
 
-        // ✅ 2. XREADGROUP
         redisTemplate.opsForStream()
                 .read(
                         Consumer.from(group, consumerName),
                         StreamReadOptions.empty().count(10),
                         StreamOffset.create(streamKey, ReadOffset.lastConsumed()))
-                .onErrorResume(
-                        RedisCommandTimeoutException.class,
-                        e -> Mono.empty())
+                .onErrorResume(io.lettuce.core.RedisCommandTimeoutException.class, e -> Mono.empty())
                 .repeatWhen(f -> f.delayElements(Duration.ofMillis(100)))
                 .doOnNext(record -> {
                     try {
@@ -68,7 +62,7 @@ class RedisSseStreamConsumer {
                         SseMessage sse = mapper.readValue(json, SseMessage.class);
 
                         ServerSentEvent<String> event = ServerSentEvent.<String>builder()
-                                .id(record.getId().getValue())
+                                .id(record.getId().getValue()) // ★ Redis ID をそのまま
                                 .event("message")
                                 .data(json)
                                 .build();
@@ -78,13 +72,10 @@ class RedisSseStreamConsumer {
                         redisTemplate.opsForStream()
                                 .acknowledge(streamKey, group, record.getId())
                                 .subscribe();
-
                     } catch (Exception e) {
-                        log.error("Stream record parse failed", e);
+                        log.error("parse failed", e);
                     }
                 })
-
                 .subscribe();
-
     }
 }

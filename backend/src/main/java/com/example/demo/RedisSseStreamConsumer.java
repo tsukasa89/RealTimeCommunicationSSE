@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.stream.Consumer;
@@ -15,6 +16,7 @@ import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.ObjectMapper;
 
@@ -31,7 +33,7 @@ class RedisSseStreamConsumer {
         String streamKey = "sse:" + namespace + ":events";
         String group = "sse-group";
 
-        // Stream & Group 初期化
+        // Stream & Group init
         redisTemplate.opsForStream()
                 .add(streamKey, Map.of("_init", "1"))
                 .then(redisTemplate.opsForStream()
@@ -39,30 +41,39 @@ class RedisSseStreamConsumer {
                 .onErrorResume(e -> Mono.empty())
                 .subscribe();
 
-        String consumerName;
-        try {
-            consumerName = InetAddress.getLocalHost().getHostName();
-        } catch (UnknownHostException e) {
-            consumerName = "unknown";
-        }
+        final String consumerName = this.buildConsumerName();
 
-        redisTemplate.opsForStream()
+        Flux.defer(() -> redisTemplate.opsForStream()
                 .read(
                         Consumer.from(group, consumerName),
-                        StreamReadOptions.empty().count(10),
-                        StreamOffset.create(streamKey, ReadOffset.lastConsumed()))
-                .onErrorResume(io.lettuce.core.RedisCommandTimeoutException.class, e -> Mono.empty())
+                        StreamReadOptions.empty()
+                                .count(10)
+                                .block(Duration.ofSeconds(30)),
+                        StreamOffset.create(streamKey, ReadOffset.from(">"))))
+                .doOnError(e -> {
+                    if (e instanceof org.springframework.dao.QueryTimeoutException) {
+                        // BLOCK timeout = 正常
+                        log.debug("Redis BLOCK timeout");
+                    } else {
+                        log.error("Redis stream error", e);
+                    }
+                })
+                .onErrorResume(e -> Mono.empty()) // ★ Flux を殺さない
                 .repeatWhen(f -> f.delayElements(Duration.ofMillis(100)))
-                .doOnNext(record -> {
+                .subscribe(record -> {
                     try {
-                        String json = (String) record.getValue().get("payload");
-                        if (json == null)
+                        
+                        
+                        Object value = record.getValue().get("payload");
+                        if (value == null) {
                             return;
+                        }
+                        String json = String.valueOf(value);
 
                         SseMessage sse = mapper.readValue(json, SseMessage.class);
 
                         ServerSentEvent<String> event = ServerSentEvent.<String>builder()
-                                .id(record.getId().getValue()) // ★ Redis ID をそのまま
+                                .id(record.getId().getValue())
                                 .event("message")
                                 .data(json)
                                 .build();
@@ -72,10 +83,24 @@ class RedisSseStreamConsumer {
                         redisTemplate.opsForStream()
                                 .acknowledge(streamKey, group, record.getId())
                                 .subscribe();
-                    } catch (Exception e) {
-                        log.error("parse failed", e);
+
+                    } catch (Exception ex) {
+                        log.error("parse failed", ex);
                     }
-                })
-                .subscribe();
+                });
+    }
+
+    private String buildConsumerName() {
+
+        String result = "unknown";
+        try {
+            result = InetAddress.getLocalHost().getHostName();
+        } catch (UnknownHostException e) {
+            // no-op
+        }
+        result += result + "-" + UUID.randomUUID().toString();
+
+        return result;
+
     }
 }

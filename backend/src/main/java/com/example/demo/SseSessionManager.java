@@ -58,7 +58,7 @@ public class SseSessionManager {
                 replay,
                 Flux.defer(() -> {
 
-                    Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().unicast().onBackpressureBuffer();
+                    Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().multicast().onBackpressureBuffer();
 
                     sinks.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet())
                             .add(sink);

@@ -115,7 +115,8 @@ class SseController {
         Flux<ServerSentEvent<String>> replay = lastEventId == null
                 ? Flux.empty()
                 : readFrom(redisTemplate, streamKey,
-                        ReadOffset.from(lastEventId + "+"))
+                        lastEventId)
+                        .skip(1)
                         .map(r -> ServerSentEvent.<String>builder()
                                 .id(r.getId().getValue())
                                 .event("message")
@@ -160,11 +161,24 @@ class SseController {
     private Flux<MapRecord<String, Object, Object>> readFrom(
             ReactiveStringRedisTemplate redisTemplate,
             String streamKey,
-            ReadOffset offset) {
+            String lastEventId) {
 
         return redisTemplate.opsForStream()
                 .read(StreamReadOptions.empty(),
-                        StreamOffset.create(streamKey, offset));
+                        StreamOffset.create(streamKey, toReadOffset(lastEventId)));
+    }
+
+    private ReadOffset toReadOffset(String lastEventId) {
+        if (lastEventId == null) {
+            return ReadOffset.latest();
+        }
+
+        // Redis Stream ID 形式チェック
+        if (!lastEventId.matches("\\d+-\\d+")) {
+            throw new IllegalArgumentException("Invalid Redis Stream ID: " + lastEventId);
+        }
+
+        return ReadOffset.from(lastEventId);
     }
 
     /**

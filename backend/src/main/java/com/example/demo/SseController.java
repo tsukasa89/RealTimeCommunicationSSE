@@ -3,6 +3,7 @@ package com.example.demo;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.connection.stream.StreamReadOptions;
@@ -113,12 +114,8 @@ class SseController {
         // ★ Redis replay
         Flux<ServerSentEvent<String>> replay = lastEventId == null
                 ? Flux.empty()
-                : redisTemplate.opsForStream()
-                        .read(
-                                StreamReadOptions.empty(),
-                                StreamOffset.create(
-                                        streamKey,
-                                        ReadOffset.from(lastEventId + "+")))
+                : readFrom(redisTemplate, streamKey,
+                        ReadOffset.from(lastEventId + "+"))
                         .map(r -> ServerSentEvent.<String>builder()
                                 .id(r.getId().getValue())
                                 .event("message")
@@ -157,6 +154,17 @@ class SseController {
                         log.debug("SSE disconnected userId={}, signal={}", userId, signal);
                     }
                 });
+    }
+
+    @SuppressWarnings("unchecked")
+    private Flux<MapRecord<String, Object, Object>> readFrom(
+            ReactiveStringRedisTemplate redisTemplate,
+            String streamKey,
+            ReadOffset offset) {
+
+        return redisTemplate.opsForStream()
+                .read(StreamReadOptions.empty(),
+                        StreamOffset.create(streamKey, offset));
     }
 
     /**

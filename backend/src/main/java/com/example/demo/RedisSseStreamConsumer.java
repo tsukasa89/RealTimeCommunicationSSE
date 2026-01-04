@@ -68,13 +68,7 @@ public class RedisSseStreamConsumer {
                                 pm.getId()));
 
         /* ===== 通常の新規メッセージ ===== */
-        Flux.defer(() -> redisTemplate.opsForStream()
-                .read(
-                        Consumer.from(group, consumerName),
-                        StreamReadOptions.empty()
-                                .count(BATCH_SIZE)
-                                .block(BLOCK_TIMEOUT),
-                        StreamOffset.create(streamKey, ReadOffset.lastConsumed()))
+        Flux.defer(() -> readGroup(redisTemplate, streamKey, group, consumerName)
                 .onErrorResume(ex -> {
                     if (ex instanceof org.springframework.dao.QueryTimeoutException) {
                         log.debug("Redis XREADGROUP timeout");
@@ -85,6 +79,23 @@ public class RedisSseStreamConsumer {
                 }))
                 .repeatWhen(f -> f.delayElements(POLL_INTERVAL))
                 .subscribe(record -> handleRecord(record, sessionManager, mapper, redisTemplate, streamKey, group));
+
+    }
+
+    @SuppressWarnings("unchecked")
+    private Flux<MapRecord<String, Object, Object>> readGroup(
+            ReactiveStringRedisTemplate redisTemplate,
+            String streamKey,
+            String group,
+            String consumerName) {
+
+        return redisTemplate.opsForStream()
+                .read(
+                        Consumer.from(group, consumerName),
+                        StreamReadOptions.empty()
+                                .count(BATCH_SIZE)
+                                .block(BLOCK_TIMEOUT),
+                        StreamOffset.create(streamKey, ReadOffset.lastConsumed()));
     }
 
     private void createGroupIfNeeded(

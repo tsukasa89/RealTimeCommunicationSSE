@@ -83,6 +83,10 @@ dependencies {
 	loadtestAnnotationProcessor 'org.projectlombok:lombok'
 }
 
+tasks.withType(JavaCompile) {
+	options.compilerArgs << '-Xlint:unchecked'
+}
+
 tasks.named('test') {
 	onlyIf { !gradle.startParameter.taskNames.contains('build') }
 

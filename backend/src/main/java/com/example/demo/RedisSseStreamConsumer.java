@@ -3,10 +3,10 @@ package com.example.demo;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
-import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
@@ -23,11 +23,14 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Slf4j
-class RedisSseStreamConsumer {
+public class RedisSseStreamConsumer {
 
     private static final int BATCH_SIZE = 10;
+    private static final Duration BLOCK_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
+    private static final Duration MIN_IDLE_TIME = Duration.ofSeconds(30);
 
-    RedisSseStreamConsumer(
+    public RedisSseStreamConsumer(
             ReactiveStringRedisTemplate redisTemplate,
             SseSessionManager sessionManager,
             ObjectMapper mapper,
@@ -36,56 +39,77 @@ class RedisSseStreamConsumer {
         String streamKey = "sse:" + namespace + ":events";
         String group = "sse-group";
 
-        // 1) グループを作成（存在すれば無視）
         createGroupIfNeeded(redisTemplate, streamKey, group);
-
         final String consumerName = buildConsumerName();
 
-        // 2) 永続的に読み続ける Flux
-        Flux.defer(() ->
-                redisTemplate.opsForStream()
-                        .read(
-                                Consumer.from(group, consumerName),
-                                StreamReadOptions.empty()
-                                        .count(BATCH_SIZE)    // 一度に読む件数
-                                        .block(Duration.ofSeconds(30)), // ブロックタイム
-                                // ReadOffset.lastConsumed() で既読以降だけ
-                                StreamOffset.create(streamKey, ReadOffset.lastConsumed()))
-                        .onErrorResume(ex -> {
-                            // BLOCK タイムアウトは正常なので suppress
-                            if (ex instanceof org.springframework.dao.QueryTimeoutException) {
-                                log.debug("Redis XREADGROUP timeout");
-                                return Flux.empty();
-                            }
-                            log.error("Redis Stream read error", ex);
-                            return Flux.empty();
-                        })
-        )
-        .repeat() // 永遠に繰り返す
-        .subscribe(record -> handleRecord(record, sessionManager, mapper, redisTemplate, streamKey, group));
+        /* ===== Pending 再送 ===== */
+        redisTemplate.opsForStream()
+                .pending(streamKey, group) // ① Summary
+                .flatMapMany(summary -> {
+                    if (summary.getTotalPendingMessages() == 0) {
+                        return Flux.empty();
+                    }
+                    return redisTemplate.opsForStream()
+                            .pending(
+                                    streamKey,
+                                    group,
+                                    Range.unbounded(),
+                                    BATCH_SIZE); // ② PendingMessages
+                })
+                .flatMapIterable(pendingMessages -> pendingMessages) // ★重要
+                .filter(pm -> pm.getElapsedTimeSinceLastDelivery()
+                        .compareTo(MIN_IDLE_TIME) >= 0)
+                .flatMap(pm -> redisTemplate.opsForStream()
+                        .claim(
+                                streamKey,
+                                group,
+                                consumerName,
+                                MIN_IDLE_TIME,
+                                pm.getId()));
+
+        /* ===== 通常の新規メッセージ ===== */
+        Flux.defer(() -> redisTemplate.opsForStream()
+                .read(
+                        Consumer.from(group, consumerName),
+                        StreamReadOptions.empty()
+                                .count(BATCH_SIZE)
+                                .block(BLOCK_TIMEOUT),
+                        StreamOffset.create(streamKey, ReadOffset.lastConsumed()))
+                .onErrorResume(ex -> {
+                    if (ex instanceof org.springframework.dao.QueryTimeoutException) {
+                        log.debug("Redis XREADGROUP timeout");
+                        return Flux.empty();
+                    }
+                    log.error("Redis Stream read error", ex);
+                    return Flux.empty();
+                }))
+                .repeatWhen(f -> f.delayElements(POLL_INTERVAL))
+                .subscribe(record -> handleRecord(record, sessionManager, mapper, redisTemplate, streamKey, group));
     }
 
-    private void createGroupIfNeeded(ReactiveStringRedisTemplate redisTemplate, String streamKey, String group) {
-        // 最初に Group を作成。既にあれば無視
+    private void createGroupIfNeeded(
+            ReactiveStringRedisTemplate redisTemplate,
+            String streamKey,
+            String group) {
+
         redisTemplate.opsForStream()
                 .createGroup(streamKey, ReadOffset.from("0-0"), group)
                 .onErrorResume(e -> Mono.empty())
                 .subscribe();
     }
 
-    private void handleRecord(MapRecord<String, Object, Object> record,
-                              SseSessionManager sessionManager,
-                              ObjectMapper mapper,
-                              ReactiveStringRedisTemplate redisTemplate,
-                              String streamKey,
-                              String group) {
+    private void handleRecord(
+            MapRecord<String, Object, Object> record,
+            SseSessionManager sessionManager,
+            ObjectMapper mapper,
+            ReactiveStringRedisTemplate redisTemplate,
+            String streamKey,
+            String group) {
 
         try {
-            String json = (String) record.getValue().get("payload");
-            if (json == null) {
-                log.warn("Skipping record without payload: {}", record);
+            String json = checkAndCast(record.getValue().get("payload"), String.class);
+            if (json == null)
                 return;
-            }
 
             SseMessage sse = mapper.readValue(json, SseMessage.class);
 
@@ -97,7 +121,6 @@ class RedisSseStreamConsumer {
 
             sessionManager.send(sse.userId(), event);
 
-            // ACK
             redisTemplate.opsForStream()
                     .acknowledge(streamKey, group, record.getId())
                     .subscribe();
@@ -113,5 +136,9 @@ class RedisSseStreamConsumer {
         } catch (UnknownHostException e) {
             return "unknown-" + UUID.randomUUID();
         }
+    }
+
+    private <T> T checkAndCast(Object obj, Class<T> clazz) {
+        return clazz.isInstance(obj) ? clazz.cast(obj) : null;
     }
 }

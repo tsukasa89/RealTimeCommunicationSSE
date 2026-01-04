@@ -111,7 +111,7 @@ class SseController {
         // ユーザ別 SSE ストリーム
         String streamKey = "sse:" + namespace + ":events";
 
-        // ★ Redis replay
+        // Redis replay
         Flux<ServerSentEvent<String>> replay = lastEventId == null
                 ? Flux.empty()
                 : readFrom(redisTemplate, streamKey,
@@ -123,8 +123,11 @@ class SseController {
                                 .data((String) r.getValue().get("payload"))
                                 .build());
 
-        // ★ live
-        Flux<ServerSentEvent<String>> live = sessionManager.connect(userId);
+        // live
+        Flux<ServerSentEvent<String>> live = Flux.defer(() -> sessionManager.connect(userId));
+
+        // Replay → Live を直列化
+        Flux<ServerSentEvent<String>> main = replay.concatWith(live);
 
         // heartbeat（接続維持 + フロント監視用）
         final Flux<ServerSentEvent<String>> heartbeat = Flux
@@ -142,7 +145,8 @@ class SseController {
                             .data("{\"type\":\"heartbeat\",\"timestamp\":" + System.currentTimeMillis() + "}")
                             .build();
                 });
-        return Flux.merge(Flux.concat(replay, live), heartbeat)
+
+        return Flux.merge(main, heartbeat)
                 .doOnSubscribe(s -> {
 
                     if (log.isDebugEnabled()) {

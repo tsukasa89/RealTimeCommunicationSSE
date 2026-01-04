@@ -116,7 +116,9 @@ class SseController {
                 : redisTemplate.opsForStream()
                         .read(
                                 StreamReadOptions.empty(),
-                                StreamOffset.create(streamKey, ReadOffset.from(lastEventId)))
+                                StreamOffset.create(
+                                        streamKey,
+                                        ReadOffset.from(lastEventId + "+")))
                         .map(r -> ServerSentEvent.<String>builder()
                                 .id(r.getId().getValue())
                                 .event("message")

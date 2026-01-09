@@ -84,7 +84,8 @@ dependencies {
 }
 
 tasks.withType(JavaCompile) {
-	options.compilerArgs << '-Xlint:unchecked'
+	// 注釈処理以外の全ての警告内容表示
+	options.compilerArgs << '-Xlint:all,-processing'
 }
 
 tasks.named('test') {

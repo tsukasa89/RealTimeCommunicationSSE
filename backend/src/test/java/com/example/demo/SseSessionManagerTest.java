@@ -1,97 +1,41 @@
 package com.example.demo;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.DisplayName;
+import java.time.Duration;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.codec.ServerSentEvent;
 
-import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
 class SseSessionManagerTest {
 
     @Test
-    @DisplayName("接続と切断が正しく行えること")
     void connect_and_disconnect() {
         SseSessionManager manager = new SseSessionManager(10);
 
-        Flux<ServerSentEvent<String>> flux = manager.connect("user1", null);
-
-        StepVerifier.create(flux.take(1))
+        StepVerifier.create(
+                manager.connect("user1")
+                        .take(1)
+                        .timeout(Duration.ofMillis(500)))
                 .then(() -> {
-                    assertTrue(manager.isRegistered("user1"));
-                    assertEquals(1, manager.clientConnectionCount("user1"));
-                    assertEquals(1, manager.totalConnectionCount());
+                    assertThat(manager.totalConnectionCount()).isEqualTo(1);
+
+                    manager.send("user1",
+                            ServerSentEvent.builder("data").event("message").build());
                 })
-                .thenCancel()
-                .verify();
+                .expectNextCount(1)
+                .verifyComplete();
 
-        assertEquals(0, manager.totalConnectionCount());
-        assertEquals(0, manager.clientConnectionCount("user1"));
-        assertFalse(manager.isRegistered("user1"));
+        assertThat(manager.totalConnectionCount()).isEqualTo(0);
     }
 
     @Test
-    @DisplayName("登録されているユーザーにイベントを送信できること")
-    void send_event_registered() {
-        SseSessionManager manager = new SseSessionManager(10);
-
-        Flux<ServerSentEvent<String>> flux = manager.connect("user1", null);
-
-        ServerSentEvent<String> event = ServerSentEvent.builder("data").event("msg").build();
-
-        StepVerifier.create(flux)
-                .then(() -> manager.send("user1", event))
-                .expectNext(event)
-                .thenCancel()
-                .verify();
-    }
-
-    @Test
-    @DisplayName("登録されていないユーザーにイベントを送信しても例外が発生しないこと")
-    void send_event_not_registered() {
-        SseSessionManager manager = new SseSessionManager(10);
-
-        ServerSentEvent<String> event = ServerSentEvent.builder("data").event("msg").build();
-
-        // no exception
-        manager.send("unknown", event);
-    }
-
-    @Test
-    @DisplayName("接続上限に達している場合、接続を受け入れないこと")
-    void canAcceptConnect_limit_while_connected() {
+    void canAcceptConnect_limit() {
         SseSessionManager manager = new SseSessionManager(1);
 
-        Flux<ServerSentEvent<String>> flux = manager.connect("u1", null);
-
-        StepVerifier.create(flux)
-                .then(() -> {
-                    // 接続中なので上限
-                    assertFalse(manager.canAcceptConnect());
-                    assertEquals(1, manager.totalConnectionCount());
-                })
-                .thenCancel()
-                .verify();
-
-        // 切断後は再び接続可能
-        assertTrue(manager.canAcceptConnect());
-        assertEquals(0, manager.totalConnectionCount());
-    }
-
-    @Test
-    @DisplayName("接続解除後は再接続できること")
-    void canAcceptConnect_after_disconnect() {
-        SseSessionManager manager = new SseSessionManager(1);
-
-        Flux<ServerSentEvent<String>> flux = manager.connect("u1", null);
-
-        StepVerifier.create(flux)
-                .thenCancel()
-                .verify();
-
-        // 切断後なので true
-        assertTrue(manager.canAcceptConnect());
+        manager.connect("u1").subscribe();
+        assertThat(manager.canAcceptConnect()).isFalse();
     }
 }

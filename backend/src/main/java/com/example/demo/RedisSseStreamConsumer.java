@@ -16,6 +16,7 @@ import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -29,6 +30,10 @@ public class RedisSseStreamConsumer {
     private static final Duration BLOCK_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
     private static final Duration MIN_IDLE_TIME = Duration.ofSeconds(30);
+    private final ReactiveStringRedisTemplate redisTemplate;
+    private final SseSessionManager sessionManager;
+    private final ObjectMapper mapper;
+    private final String namespace;
 
     public RedisSseStreamConsumer(
             ReactiveStringRedisTemplate redisTemplate,
@@ -36,20 +41,29 @@ public class RedisSseStreamConsumer {
             ObjectMapper mapper,
             @Value("${settings.sse.namespace}") String namespace) {
 
+        this.redisTemplate = redisTemplate;
+        this.sessionManager = sessionManager;
+        this.mapper = mapper;
+        this.namespace = namespace;
+    }
+
+    @PostConstruct
+    void start() {
+
         String streamKey = "sse:" + namespace + ":events";
         String group = "sse-group";
 
-        createGroupIfNeeded(redisTemplate, streamKey, group);
+        createGroupIfNeeded(this.redisTemplate, streamKey, group);
         final String consumerName = buildConsumerName();
 
         /* ===== Pending 再送 ===== */
-        redisTemplate.opsForStream()
+        this.redisTemplate.opsForStream()
                 .pending(streamKey, group) // ① Summary
                 .flatMapMany(summary -> {
                     if (summary.getTotalPendingMessages() == 0) {
                         return Flux.empty();
                     }
-                    return redisTemplate.opsForStream()
+                    return this.redisTemplate.opsForStream()
                             .pending(
                                     streamKey,
                                     group,
@@ -59,7 +73,7 @@ public class RedisSseStreamConsumer {
                 .flatMapIterable(pendingMessages -> pendingMessages) // ★重要
                 .filter(pm -> pm.getElapsedTimeSinceLastDelivery()
                         .compareTo(MIN_IDLE_TIME) >= 0)
-                .flatMap(pm -> redisTemplate.opsForStream()
+                .flatMap(pm -> this.redisTemplate.opsForStream()
                         .claim(
                                 streamKey,
                                 group,
@@ -68,7 +82,7 @@ public class RedisSseStreamConsumer {
                                 pm.getId()));
 
         /* ===== 通常の新規メッセージ ===== */
-        Flux.defer(() -> readGroup(redisTemplate, streamKey, group, consumerName)
+        Flux.defer(() -> readGroup(this.redisTemplate, streamKey, group, consumerName)
                 .onErrorResume(ex -> {
                     if (ex instanceof org.springframework.dao.QueryTimeoutException) {
                         log.debug("Redis XREADGROUP timeout");
@@ -78,8 +92,9 @@ public class RedisSseStreamConsumer {
                     return Flux.empty();
                 }))
                 .repeatWhen(f -> f.delayElements(POLL_INTERVAL))
-                .subscribe(record -> handleRecord(record, sessionManager, mapper, redisTemplate, streamKey, group));
-
+                .subscribe(
+                        record -> handleRecord(record, this.sessionManager, this.mapper, this.redisTemplate, streamKey,
+                                group));
     }
 
     @SuppressWarnings("unchecked")
@@ -109,7 +124,7 @@ public class RedisSseStreamConsumer {
                 .subscribe();
     }
 
-    private void handleRecord(
+    void handleRecord(
             MapRecord<String, Object, Object> record,
             SseSessionManager sessionManager,
             ObjectMapper mapper,
